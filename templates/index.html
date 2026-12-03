@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <title>SubKit</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+
+    <!-- Google Fonts: Plus Jakarta Sans, Inter & Noto Sans Sinhala -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
+
+    <!-- Tailwind CSS (Play CDN) + Local Configuration -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ url_for('static', filename='tailwind-config.js') }}"></script>
+
+    <!-- Local Fallback & Design Tokens -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="bg-[#F5F5F7] dark:bg-[#1C1C1E] text-[#1D1D1F] dark:text-white antialiased selection:bg-[#007AFF]/20">
+    <!-- Floating Glass Navigation Bar -->
+    <header
+        class="nav-bar sticky top-0 z-30 transition-all duration-200 backdrop-blur-xl bg-[#F5F5F7]/75 dark:bg-[#1C1C1E]/75">
+        <div class="nav-bar__inner max-w-4xl mx-auto px-4 sm:px-6 py-4">
+            <div class="min-w-0">
+                <h1 class="nav-bar__title text-2xl sm:text-[32px] font-bold tracking-tight leading-tight">
+                    SubKit
+                </h1>
+                <p class="nav-bar__subtitle text-xs sm:text-[13px] text-[#6E6E73] dark:text-[#98989D] mt-1">
+                    Extract MKV subtitle tracks or translate .srt subtitles into Sinhala.
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <main class="page max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-14 space-y-6">
+        <!-- Bento Grid Top Row -->
+        <section class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch" aria-label="MKV File Source and Overview">
+            <!-- Primary Bento Tile: Native File Picker Only -->
+            <div class="bento-card md:col-span-8 glass-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 id="source-heading"
+                            class="group__label text-xs font-semibold uppercase tracking-wider text-[#6E6E73] dark:text-[#98989D]">
+                            1. Select MKV or SRT File
+                        </h2>
+                        <span class="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                            Direct Disk Read
+                        </span>
+                    </div>
+
+                    <div id="selected-file-box"
+                        class="selected-file-box rounded-xl px-3.5 py-3 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span
+                                class="selected-file-icon w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0">
+                                <i data-lucide="film" class="w-[18px] h-[18px]"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <div id="selected-file-name" class="text-[15px] font-semibold truncate">
+                                    No file selected
+                                </div>
+                                <div id="selected-file-path"
+                                    class="text-xs text-[#6E6E73] dark:text-[#98989D] truncate">
+                                    Click Choose MKV or SRT File to pick from Windows Explorer
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="reset-btn" type="button" class="btn-clear-selection"
+                            aria-label="Clear selected file" hidden>
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div class="pt-1">
+                        <button id="browse-btn" type="button"
+                            class="btn btn--primary min-h-[44px] w-full rounded-[10px] font-semibold text-[15px] inline-flex items-center justify-center gap-2">
+                            <i data-lucide="folder-open" class="w-[18px] h-[18px]"></i>
+                            <span id="browse-btn-label">Choose MKV or SRT File...</span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="text-xs text-[#6E6E73] dark:text-[#98989D]">
+                    Reads straight from your drive—multi-GB videos are never copied or uploaded.
+                </p>
+            </div>
+
+            <!-- Secondary Bento Tile: Feature Highlights -->
+            <aside class="bento-card md:col-span-4 glass-card rounded-2xl p-5 flex flex-col justify-between gap-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-[#6E6E73] dark:text-[#98989D]">
+                    Engine Highlights
+                </h2>
+                <ul class="space-y-3 text-sm">
+                    <li class="flex items-start gap-2.5">
+                        <span
+                            class="w-7 h-7 rounded-lg bg-[#007AFF]/10 dark:bg-[#0A84FF]/20 text-[#007AFF] dark:text-[#0A84FF] inline-flex items-center justify-center shrink-0">
+                            <i data-lucide="hard-drive" class="w-4 h-4"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-semibold text-[13px]">Zero-Copy Stream</div>
+                            <div class="text-xs text-[#6E6E73] dark:text-[#98989D]">Reads multi-GB MKVs directly.</div>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span
+                            class="w-7 h-7 rounded-lg bg-[#34C759]/15 text-[#1B7F37] dark:text-[#30D158] inline-flex items-center justify-center shrink-0">
+                            <i data-lucide="languages" class="w-4 h-4"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-semibold text-[13px]">UTF-8 Ready</div>
+                            <div class="text-xs text-[#6E6E73] dark:text-[#98989D]">Clean Sinhala &amp; Unicode SRT.
+                            </div>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span
+                            class="w-7 h-7 rounded-lg bg-[#FF9500]/15 text-[#995400] dark:text-[#FFB340] inline-flex items-center justify-center shrink-0">
+                            <i data-lucide="eraser" class="w-4 h-4"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-semibold text-[13px]">ASS Cleanup</div>
+                            <div class="text-xs text-[#6E6E73] dark:text-[#98989D]">Strips tags into clean SRT.</div>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span
+                            class="w-7 h-7 rounded-lg bg-[#AF52DE]/15 text-[#8944AB] dark:text-[#BF5AF2] inline-flex items-center justify-center shrink-0">
+                            <i data-lucide="globe" class="w-4 h-4"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-semibold text-[13px]">Translate</div>
+                            <div class="text-xs text-[#6E6E73] dark:text-[#98989D]">DeepSeek V4.1 Flash AI.</div>
+                        </div>
+                    </li>
+                </ul>
+            </aside>
+        </section>
+
+        <!-- Inline Status / Error Feedback -->
+        <div id="feedback-banner" class="feedback rounded-xl px-4 py-3 text-sm" role="status" aria-live="polite" hidden>
+            <span id="feedback-icon" class="feedback__icon" aria-hidden="true"></span>
+            <span id="feedback-text" class="feedback__text"></span>
+        </div>
+
+        <!-- Bento Bottom Tile: Empty State -->
+        <section id="empty-state" class="bento-scroll card empty-state glass-card rounded-2xl px-6 py-10 text-center"
+            aria-label="No file scanned">
+            <div class="empty-state__icon mx-auto mb-2 w-14 h-14 rounded-full inline-flex items-center justify-center"
+                aria-hidden="true">
+                <i data-lucide="captions" class="w-7 h-7"></i>
+            </div>
+            <h2 class="empty-state__title text-[17px] font-semibold">No Subtitle Tracks Loaded</h2>
+            <p class="empty-state__body text-sm text-[#6E6E73] dark:text-[#98989D] max-w-sm mx-auto">
+                Click Choose MKV or SRT File above to scan or translate subtitles.
+            </p>
+        </section>
+
+        <!-- Skeleton Placeholder -->
+        <section id="skeleton-section" class="group space-y-2" aria-label="Scanning tracks" hidden>
+            <div class="group__header px-1">
+                <h2
+                    class="group__label text-xs font-semibold uppercase tracking-wider text-[#6E6E73] dark:text-[#98989D]">
+                    2. Subtitle Tracks
+                </h2>
+            </div>
+            <div class="card grouped-list glass-card rounded-2xl overflow-hidden" aria-hidden="true">
+                <div class="skeleton-row">
+                    <div class="skeleton-line skeleton-line--title"></div>
+                    <div class="skeleton-line skeleton-line--pill"></div>
+                </div>
+                <div class="skeleton-row">
+                    <div class="skeleton-line skeleton-line--title"></div>
+                    <div class="skeleton-line skeleton-line--pill"></div>
+                </div>
+                <div class="skeleton-row">
+                    <div class="skeleton-line skeleton-line--title"></div>
+                    <div class="skeleton-line skeleton-line--pill"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bento Bottom Tile: Inset Grouped Track List -->
+        <section id="tracks-section" class="group space-y-2.5" aria-labelledby="tracks-heading" hidden>
+            <div class="group__header flex items-center justify-between gap-2 px-1">
+                <h2 id="tracks-heading"
+                    class="group__label text-xs font-semibold uppercase tracking-wider text-[#6E6E73] dark:text-[#98989D]">
+                    2. Subtitle Tracks
+                </h2>
+                <span id="file-badge" class="file-pill"></span>
+            </div>
+
+            <div id="tracks-list" class="card grouped-list glass-card rounded-2xl overflow-hidden" role="radiogroup"
+                aria-labelledby="tracks-heading"></div>
+
+            <!-- Action Mode Card: Download Original vs Translate -->
+            <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+                <div id="mode-segmented" class="segmented-control" role="tablist" aria-label="Download mode">
+                    <button id="mode-original-btn" type="button" class="segment-btn segment-btn--active" role="tab"
+                        aria-selected="true" aria-controls="panel-original">
+                        Download Original
+                    </button>
+                    <button id="mode-translate-btn" type="button" class="segment-btn" role="tab" aria-selected="false"
+                        aria-controls="panel-translate">
+                        Translate (OpenRouter)
+                    </button>
+                </div>
+
+                <!-- Mode 1: Original -->
+                <div id="panel-original" role="tabpanel" aria-labelledby="mode-original-btn" class="space-y-3">
+                    <p class="text-xs text-[#6E6E73] dark:text-[#98989D]">
+                        Saves the selected track directly as UTF-8 .srt. No API key required.
+                    </p>
+                    <button id="extract-btn" type="button"
+                        class="btn btn--primary btn--full min-h-[44px] w-full rounded-[10px] font-semibold text-[15px] inline-flex items-center justify-center gap-2"
+                        disabled>
+                        <i data-lucide="download" class="w-[18px] h-[18px]"></i>
+                        <span>Download Original .srt</span>
+                    </button>
+                </div>
+
+                <!-- Mode 2: Translate (Sinhala Only · DeepSeek V4.1 Flash) -->
+                <div id="panel-translate" role="tabpanel" aria-labelledby="mode-translate-btn" class="space-y-3" hidden>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E6E73] dark:text-[#98989D]">
+                        <p>
+                            Translates into <strong>Sinhala (.si.srt)</strong> · <strong>DeepSeek V4.1 Flash</strong>
+                        </p>
+                        <div id="api-key-status-row" class="inline-flex flex-wrap items-center gap-2 shrink-0" hidden>
+                            <span id="nav-balance-pill"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-black/5 dark:bg-white/10 text-[#1D1D1F] dark:text-white text-xs font-semibold"
+                                hidden>
+                                <i data-lucide="wallet" class="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF] shrink-0"></i>
+                                <span id="nav-balance-text">$0.0000</span>
+                            </span>
+                            <span
+                                class="inline-flex items-center px-3 py-1.5 rounded-[10px] bg-[#34C759]/15 dark:bg-[#30D158]/18 text-[#1B7F37] dark:text-[#30D158] text-xs font-semibold">
+                                <span id="api-key-status-text">API key saved</span>
+                            </span>
+                            <span id="api-key-manage-btns" class="inline-flex items-center">
+                                <button id="change-key-btn" type="button"
+                                    class="btn btn--secondary px-3 py-1.5 rounded-[10px] text-xs font-semibold">
+                                    Change key
+                                </button>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div id="api-key-entry-row" class="space-y-1.5" hidden>
+                        <label for="api-key-input"
+                            class="block text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
+                            OpenRouter API Key
+                        </label>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input id="api-key-input" type="password"
+                                class="select-field flex-1 min-h-[44px] px-3 rounded-[10px] text-[14px]"
+                                placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false">
+                            <button id="save-key-btn" type="button"
+                                class="btn btn--secondary min-h-[44px] px-4 rounded-[10px] text-sm font-semibold shrink-0">
+                                Save Key
+                            </button>
+                            <button id="remove-key-btn" type="button"
+                                class="btn btn--secondary min-h-[44px] px-4 rounded-[10px] text-sm font-semibold shrink-0" hidden>
+                                Remove
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                            Encrypted with Windows DPAPI for your Windows account only. Never stored in code or
+                            returned to the browser.
+                        </p>
+                    </div>
+
+                    <button id="translate-btn" type="button"
+                        class="btn btn--primary btn--full min-h-[44px] w-full rounded-[10px] font-semibold text-[15px] inline-flex items-center justify-center gap-2"
+                        disabled>
+                        <i data-lucide="languages" class="w-[18px] h-[18px]"></i>
+                        <span>Translate &amp; Download .srt</span>
+                    </button>
+
+                    <!-- Token & Cost Summary -->
+                    <div id="usage-summary" class="usage-card rounded-xl p-3 space-y-2" hidden>
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="font-semibold text-[#6E6E73] dark:text-[#98989D]">Last Translation Cost &amp;
+                                Tokens</span>
+                            <span id="usage-model" class="font-medium truncate"></span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                            <div class="usage-stat rounded-lg px-2.5 py-1.5">
+                                <div class="text-[#6E6E73] dark:text-[#98989D]">Prompt</div>
+                                <div id="usage-prompt" class="font-semibold text-[13px]">0</div>
+                            </div>
+                            <div class="usage-stat rounded-lg px-2.5 py-1.5">
+                                <div class="text-[#6E6E73] dark:text-[#98989D]">Output</div>
+                                <div id="usage-completion" class="font-semibold text-[13px]">0</div>
+                            </div>
+                            <div class="usage-stat rounded-lg px-2.5 py-1.5">
+                                <div class="text-[#6E6E73] dark:text-[#98989D]">Total Tokens</div>
+                                <div id="usage-total" class="font-semibold text-[13px]">0</div>
+                            </div>
+                            <div class="usage-stat rounded-lg px-2.5 py-1.5">
+                                <div class="text-[#6E6E73] dark:text-[#98989D]">File Cost</div>
+                                <div id="usage-cost" class="font-semibold text-[13px]">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Smooth Scroll (Lenis), Motion (GSAP + ScrollTrigger), Icons (Lucide) -->
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.475.0/dist/umd/lucide.min.js" defer></script>
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+
+</html>
