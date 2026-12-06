@@ -1,208 +1,147 @@
-<div align="center">
-
-<img src="static/favicon.svg" alt="SubKit Logo" width="76" height="76" />
+<img src="static/favicon.svg" alt="SubKit" width="68" height="68" />
 
 # SubKit
 
-**A fast, local-first Windows web app to inspect `.mkv` subtitle tracks, extract clean UTF-8 `.srt` files, and translate subtitles into Sinhala with AI — zero FFmpeg or MKVToolNix required.**
+**Extract `.mkv` subtitle tracks and translate `.srt` files into Sinhala.**  
+Local-first. Zero-copy disk streaming. No FFmpeg or MKVToolNix required.
 
 <p>
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Platform: Windows" />
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+" />
-  <img src="https://img.shields.io/badge/Flask-3.1.3-111111?style=for-the-badge&logo=flask&logoColor=white" alt="Flask 3.1.3" />
-  <img src="https://img.shields.io/badge/AI%20Translation-OpenRouter-6366F1?style=for-the-badge&logo=openai&logoColor=white" alt="OpenRouter AI Translation" />
-  <img src="https://img.shields.io/badge/Tests-57%20Passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white" alt="Tests Passing" />
+  <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
+  <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
+  <a href="#sinhala-ai-translation">AI Translation</a> &nbsp;·&nbsp;
+  <a href="#supported-formats">Formats</a> &nbsp;·&nbsp;
+  <a href="#security">Security</a> &nbsp;·&nbsp;
+  <a href="#architecture">Architecture</a>
 </p>
-
-<p>
-  <a href="#features">Features</a> •
-  <a href="#how-it-works">How It Works</a> •
-  <a href="#quick-start">Quick Start</a> •
-  <a href="#ai-sinhala-translation">AI Translation</a> •
-  <a href="#supported-subtitle-formats">Supported Formats</a> •
-  <a href="#security--privacy">Security</a> •
-  <a href="#project-structure">Architecture</a> •
-  <a href="#running-tests">Tests</a>
-</p>
-
-</div>
 
 ---
 
-## Features
+## Highlights
 
-| Feature | Description |
-| :--- | :--- |
-| **Zero-Copy Disk Streaming** | Streams EBML/Matroska clusters directly from disk via `py_subtitle_extractor` — multi-GB `.mkv` files are never copied or uploaded. |
-| **No External Binaries** | Pure Python extraction engine with **no FFmpeg or MKVToolNix** installation required. |
-| **Native Windows File Picker** | Opens Windows Explorer directly, handling spaces, long paths (`>248` chars), and Unicode filenames (Sinhala, Japanese, etc.). |
-| **Clean `.srt` & ASS/SSA Cleanup** | Extracts `SRT` / `WebVTT` tracks and automatically strips Matroska dialogue prefixes and `{...}` override tags from `ASS` / `SSA` tracks into clean UTF-8 `.srt`. |
-| **One-Click Sinhala AI Translation** | Translate directly from an `.mkv` subtitle track or an existing `.srt` file into natural **Sinhala (`.si.srt`)** using OpenRouter (`deepseek/deepseek-v4.1-flash`). |
-| **Cost & Credit Transparency** | Displays your live OpenRouter balance plus prompt tokens, completion tokens, total tokens, and USD cost after each translation. |
-| **Windows DPAPI Key Vault** | Encrypts your OpenRouter API key per-user with Windows **DPAPI** (`CryptProtectData`) — never hardcoded and never sent back to the browser. |
-
----
-
-## How It Works
-
-```mermaid
-flowchart LR
-    A["Choose .mkv or .srt<br/>(Windows Explorer)"] --> B{"File Type?"}
-    B -- ".mkv" --> C["Scan Subtitle Tracks<br/>(Zero-Copy Stream)"]
-    C --> D{"Action Mode"}
-    D -- "Download Original" --> E["UTF-8 .srt Download"]
-    D -- "Translate (OpenRouter)" --> F["Batched AI Translation<br/>(40 cues / batch)"]
-    B -- ".srt (≤ 10 MB)" --> F
-    F --> G["Download .si.srt +<br/>Token & Cost Summary"]
-```
+- **Direct Disk Read** — Streams Matroska clusters directly from disk via `py_subtitle_extractor`. Multi-GB `.mkv` files are never copied or uploaded.
+- **Zero External Binaries** — Pure Python engine. No FFmpeg or MKVToolNix installation needed.
+- **Native Windows Picker** — Opens Windows Explorer directly, supporting spaces, long paths (`>248` chars), and Unicode filenames.
+- **Clean UTF-8 `.srt`** — Extracts `SRT` / `WebVTT` tracks and strips Matroska prefixes and `{...}` override tags from `ASS` / `SSA` tracks.
+- **Sinhala AI Translation** — Translates `.mkv` subtitle tracks or standalone `.srt` files into natural **Sinhala (`.si.srt`)** via OpenRouter (`deepseek/deepseek-v4.1-flash`).
+- **Live Cost & Balance** — Shows your OpenRouter credit balance, token breakdown, and USD cost per file.
 
 ---
 
 ## Quick Start
 
-### Prerequisites
-- **Windows 10 / 11**
-- **Python 3.10+** installed and added to `PATH` ([python.org/downloads](https://www.python.org/downloads/))
+> **Requires:** Windows 10 / 11 and **Python 3.10+** on `PATH` ([python.org](https://www.python.org/downloads/)).
 
-### Launch in One Click
+1. **Download or clone** this repository.
+2. **Double-click `run.bat`** — On first run, it creates `.venv`, installs dependencies, displays the terminal status card, and opens `http://127.0.0.1:5000` in your browser.
+3. **Choose an `.mkv` or `.srt` file**:
+   - **`.mkv`** — Inspect embedded subtitle tracks, then **Download Original `.srt`** or **Translate (OpenRouter)**.
+   - **`.srt`** — Jump straight to **Translate (OpenRouter)** to generate a `.si.srt` file.
 
-1. Clone or download this repository.
-2. Double-click **`run.bat`** in the project folder:
-   - On the first run, it automatically creates a `.venv` virtual environment and installs pinned dependencies (`Flask`, `py_subtitle_extractor`, `pytest`, `rich`).
-   - Starts the local server at `http://127.0.0.1:5000` and opens your default browser automatically.
-3. Click **Choose MKV or SRT File...**:
-   - **Pick an `.mkv` file** → Inspect all embedded subtitle tracks, select any supported text track, and choose **Download Original .srt** or **Translate (OpenRouter)**.
-   - **Pick an `.srt` file** → Jumps straight into **Translate (OpenRouter)** so you can generate a Sinhala `.si.srt` file in one click.
-
-> [!TIP]
-> To stop the server at any time, press `Ctrl + C` in the terminal window or simply close the window.
+Press `Ctrl + C` in the terminal or close the window to stop the server.
 
 ---
 
-## AI Sinhala Translation
+## Sinhala AI Translation
 
-SubKit integrates with **OpenRouter** (defaulting to `deepseek/deepseek-v4.1-flash`) to translate extracted or standalone `.srt` subtitles into **Sinhala (`.si.srt`)** in 40-cue batches while preserving timestamps and cue order.
+SubKit translates subtitles in **40-cue batches** while preserving timestamps and cue order.
 
-### Setting Up Your API Key
 1. Open the **Translate (OpenRouter)** tab in the web UI.
-2. Paste your OpenRouter API key (`sk-or-v1-...`) and click **Save Key**.
-3. Your key is encrypted via **Windows DPAPI** and stored locally at:
+2. Enter your OpenRouter API key (`sk-or-v1-...`) and click **Save Key**.
+3. Your key is encrypted per-user with **Windows DPAPI** and stored locally at:
    ```text
    %LOCALAPPDATA%\SubKit\openrouter.key.dpapi
    ```
-   *(Alternatively, you can set the `OPENROUTER_API_KEY` environment variable before launching `run.bat`.)*
-
-### What You Get After Translation
-- Clean UTF-8 **`.si.srt`** download ready for VLC, MPV, Plex, or Jellyfin.
-- Live **OpenRouter credit balance** indicator.
-- Per-file usage telemetry card showing **Prompt Tokens**, **Output Tokens**, **Total Tokens**, and **File Cost (USD)**.
+   *(Or set the `OPENROUTER_API_KEY` environment variable before running `run.bat`.)*
 
 ---
 
-## Supported Subtitle Formats
+## Supported Formats
 
-SubKit automatically inspects every subtitle track in your `.mkv` file, labels its Matroska `CodecID`, and clearly flags unsupported image-based formats.
-
-| Matroska `CodecID` | Format | Status | Behavior |
-| :--- | :--- | :---: | :--- |
-| `S_TEXT/UTF8` | SubRip (SRT / UTF-8) | ✅ Supported | Direct UTF-8 `.srt` extraction |
-| `S_TEXT/ASCII` | SubRip (SRT / ASCII) | ✅ Supported | Direct UTF-8 `.srt` extraction |
-| `S_TEXT/WEBVTT` | WebVTT (Text) | ✅ Supported | Converted to UTF-8 `.srt` |
-| `S_TEXT/ASS` / `S_ASS` | Advanced SubStation Alpha | ✅ Supported | Strips prefix fields & `{...}` tags to plain `.srt` |
-| `S_TEXT/SSA` / `S_SSA` | SubStation Alpha | ✅ Supported | Strips prefix fields & `{...}` tags to plain `.srt` |
-| `S_HDMV/PGS` | Blu-ray PGS (Image) | ❌ Disabled | Image-based; requires OCR |
-| `S_VOBSUB` | DVD VobSub (Image) | ❌ Disabled | Image-based; requires OCR |
-| `S_DVBSUB` | DVB Subtitles (Image) | ❌ Disabled | Image-based; requires OCR |
-| `S_IMAGE/BMP` | Bitmap Image Subtitles | ❌ Disabled | Image-based; requires OCR |
-| `S_HDMV/TEXTST` / `S_KATE` / `S_TEXT/USF` | TextST / Ogg Kate / USF XML | ❌ Disabled | Unsupported subtitle codecs |
+| Codec ID | Format | Status | Behavior |
+| :--- | :--- | :--- | :--- |
+| `S_TEXT/UTF8` | SubRip (UTF-8) | Supported | Direct UTF-8 `.srt` extraction |
+| `S_TEXT/ASCII` | SubRip (ASCII) | Supported | Direct UTF-8 `.srt` extraction |
+| `S_TEXT/WEBVTT` | WebVTT | Supported | Converted to UTF-8 `.srt` |
+| `S_TEXT/ASS` / `S_ASS` | Advanced SubStation Alpha | Supported | Strips prefix fields & `{...}` tags |
+| `S_TEXT/SSA` / `S_SSA` | SubStation Alpha | Supported | Strips prefix fields & `{...}` tags |
+| `S_HDMV/PGS`, `S_VOBSUB`, `S_DVBSUB`, `S_IMAGE/BMP` | Image-based subtitles | Disabled | Requires OCR |
+| `S_HDMV/TEXTST`, `S_KATE`, `S_TEXT/USF` | TextST / Kate / USF | Disabled | Unsupported codecs |
 
 ---
 
-## Security & Privacy
+## Security
 
-SubKit is built strictly for **local desktop use** with defensive guards enabled by default:
+Built strictly for **local desktop use**:
 
-- **Localhost-Only Binding & Host Filtering** — Binds to `127.0.0.1` and rejects requests whose `Host`, `Origin`, `Referer`, or `Sec-Fetch-Site` headers indicate non-localhost or cross-site access.
-- **Hardened HTTP Headers** — Applies `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on dynamic/API responses.
-- **DPAPI Secret Storage** — API keys are encrypted for the current Windows user account only and are never logged, committed, or returned to client JavaScript.
-- **Path & Filename Sanitization** — Validates `.mkv` / `.srt` paths, enforces Windows reserved-name/character sanitization on download filenames, and scrubs ANSI escape sequences from rotating logs (`logs/app.log`).
+- **Localhost-Only** — Binds to `127.0.0.1` and rejects non-localhost or cross-site `Host`, `Origin`, `Referer`, and `Sec-Fetch-Site` headers.
+- **Hardened Headers** — Enforces `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store`.
+- **DPAPI Key Vault** — API keys are encrypted for your Windows user account only and are never logged, committed, or sent back to the browser.
+- **Path & Log Safety** — Validates `.mkv` / `.srt` paths, sanitizes download filenames for Windows, and strips ANSI sequences from `logs/app.log`.
 
 ---
 
 ## Configuration
 
-Default settings live in [`config.py`](config.py) and can be customized via environment variables where supported:
+Defaults live in [`config.py`](config.py) and can be overridden with environment variables:
 
-| Setting / Env Var | Default | Description |
+| Variable | Default | Description |
 | :--- | :--- | :--- |
-| `MKV_EXTRACTOR_PORT` | `5000` | Override the local Flask server port (`1`–`65535`). |
-| `OPENROUTER_API_KEY` | *(DPAPI store)* | Optional environment variable alternative to saving the key in the UI. |
-| `DEFAULT_TRANSLATION_MODEL` | `deepseek/deepseek-v4.1-flash` | Default OpenRouter model used for Sinhala translation. |
-| `DEFAULT_TRANSLATION_BATCH_SIZE` | `40` | Number of subtitle cues sent per OpenRouter request. |
-| `DEFAULT_OPENROUTER_TIMEOUT_SECONDS` | `90` | HTTP request timeout for translation API calls. |
-| `MAX_SRT_FILE_BYTES` | `10 MB` | Maximum standalone `.srt` file size accepted for direct translation. |
+| `MKV_EXTRACTOR_PORT` | `5000` | Local Flask server port (`1`–`65535`) |
+| `OPENROUTER_API_KEY` | *(DPAPI store)* | Optional env var alternative to the UI key vault |
+| `DEFAULT_TRANSLATION_MODEL` | `deepseek/deepseek-v4.1-flash` | Default OpenRouter model |
+| `DEFAULT_TRANSLATION_BATCH_SIZE` | `40` | Cues per translation request |
+| `DEFAULT_OPENROUTER_TIMEOUT_SECONDS` | `90` | HTTP timeout for OpenRouter calls |
+| `MAX_SRT_FILE_BYTES` | `10 MB` | Max standalone `.srt` file size |
 
 ---
 
-## Project Structure
+## Architecture
 
 ```text
 SubKit/
-├── app.py                        # Flask entry point, localhost security guards, HTTP routes & logging
-├── config.py                     # Centralized immutable configuration & env overrides
-├── run.bat                       # Windows one-click launcher (.venv setup + browser launch)
+├── app.py                        # Flask server, security guards, routes & logging
+├── config.py                     # Immutable configuration & env overrides
+├── run.bat                       # Windows one-click launcher
 ├── requirements.txt              # Pinned dependencies (Flask, py_subtitle_extractor, pytest, rich)
 ├── services/
 │   ├── subtitle_service.py       # Matroska track inspection, ASS cleanup & SRT extraction
-│   └── translation_service.py    # Batched OpenRouter SRT translation, credit & cost accounting
+│   └── translation_service.py    # Batched OpenRouter translation & cost accounting
 ├── utils/
-│   ├── errors.py                 # Typed application error hierarchy & HTTP status mapping
-│   ├── file_picker.py            # Thread-safe native Windows Explorer file dialog (Tkinter)
-│   ├── filename_sanitizer.py     # Windows-safe Unicode filenames & RFC 5987 Content-Disposition
-│   ├── path_validator.py         # Path normalization, long-path (\\?\) & Windows lock error handling
-│   ├── secret_store.py           # Windows DPAPI encryption/decryption for OpenRouter API keys
-│   └── terminal_ui.py            # Rich-powered terminal startup banner matching the web theme
+│   ├── errors.py                 # Typed error hierarchy & HTTP status mapping
+│   ├── file_picker.py            # Native Windows Explorer file dialog (Tkinter)
+│   ├── filename_sanitizer.py     # Windows-safe Unicode filenames & RFC 5987 headers
+│   ├── path_validator.py         # Path normalization, long-path (\\?\) & lock handling
+│   ├── secret_store.py           # Windows DPAPI encryption for API keys
+│   └── terminal_ui.py            # Rich terminal startup card
 ├── templates/
-│   └── index.html                # Single-page glassmorphism Bento UI (light & dark mode)
+│   └── index.html                # Single-page glassmorphism UI (light & dark mode)
 ├── static/
-│   ├── app.js                    # Vanilla JS frontend state, track selection & download handling
-│   ├── style.css                 # Custom design tokens & fallback styling
-│   ├── tailwind-config.js        # Tailwind Play CDN theme configuration
-│   └── favicon.svg               # SubKit SVG icon
-└── tests/                        # Unit and Flask route test suite (pytest)
+│   ├── app.js                    # Frontend state, track selection & downloads
+│   ├── style.css                 # Design tokens & offline fallback styles
+│   ├── tailwind-config.js        # Tailwind Play CDN theme
+│   └── favicon.svg               # SubKit icon
+└── tests/                        # Unit & route test suite (pytest)
 ```
 
 ---
 
 ## Running Tests
 
-Run the full test suite from the project root:
-
-**PowerShell:**
 ```powershell
 & ".venv\Scripts\python.exe" -m pytest -v
 ```
 
-**Command Prompt:**
 ```bat
 ".venv\Scripts\python.exe" -m pytest -v
 ```
 
-> [!NOTE]
-> On Windows systems where standalone `pip.exe` or `pytest.exe` is restricted by Application Control policies, always invoke modules through `.venv\Scripts\python.exe -m ...` (just as `run.bat` does).
-
----
-
-## Known Limitations
-
 <details>
-<summary>Click to view technical notes & edge cases</summary>
+<summary>Technical Notes & Edge Cases</summary>
 
-- **Image-based subtitles (`PGS`, `VobSub`, `DVB`, `BMP`):** Picture-based tracks cannot be extracted as `.srt` without OCR and are automatically disabled in the track list.
-- **Compressed subtitle tracks (`ContentEncoding` / zlib):** `py_subtitle_extractor` decodes raw subtitle block bytes as UTF-8 without decompressing Matroska `ContentCompression` payloads. Tracks using header/zlib compression may fail or produce garbled output.
-- **ASS / SSA styling:** Dialogue text is preserved as clean plain `.srt`, while Matroska prefix fields and `{...}` override tags (positioning, colors, karaoke) are stripped.
-- **Matroska `TimecodeScale`:** Assumes Matroska's standard `1 ms` (`1,000,000 ns`) `TimecodeScale`. Files authored with a non-standard `TimecodeScale` will have scaled timestamps.
-- **Live / unfinalized MKV files:** Streaming-recorded MKVs with an unknown/unfinalized EBML segment size may not parse completely.
-- **Multi-GB files on slow drives:** Extraction streams sequentially without loading the video into memory, though scanning a very large MKV on an HDD or network drive still takes a few seconds of disk I/O.
+- **Image-based subtitles (`PGS`, `VobSub`, `DVB`, `BMP`):** Cannot be extracted as `.srt` without OCR and are disabled in the track list.
+- **Compressed subtitle tracks (`ContentEncoding` / zlib):** `py_subtitle_extractor` decodes raw UTF-8 subtitle bytes without decompressing Matroska `ContentCompression` payloads.
+- **ASS / SSA styling:** Dialogue text is preserved as plain `.srt`; Matroska prefix fields and `{...}` override tags are stripped.
+- **Matroska `TimecodeScale`:** Assumes the standard `1 ms` (`1,000,000 ns`) `TimecodeScale`.
+- **Unfinalized MKV files:** Streaming-recorded MKVs with an unknown segment size may not parse completely.
 
 </details>
