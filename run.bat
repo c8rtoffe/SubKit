@@ -2,15 +2,20 @@
 chcp 65001 >nul
 setlocal
 set "PYTHONDONTWRITEBYTECODE=1"
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 title SubKit
 cd /d "%~dp0"
 
+if "%MKV_EXTRACTOR_PORT%"=="" set "MKV_EXTRACTOR_PORT=5000"
+set "SUBKIT_URL=http://127.0.0.1:%MKV_EXTRACTOR_PORT%"
+
 set "PYTHON_CMD="
-python --version >nul 2>&1
+python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>&1
 if not errorlevel 1 (
     set "PYTHON_CMD=python"
 ) else (
-    py -3 --version >nul 2>&1
+    py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>&1
     if not errorlevel 1 (
         set "PYTHON_CMD=py -3"
     )
@@ -46,9 +51,9 @@ if errorlevel 1 (
 )
 
 cls
-".venv\Scripts\python.exe" -B -m utils.terminal_ui
+".venv\Scripts\python.exe" -B -m utils.terminal_ui "%SUBKIT_URL%"
 
-start "" /b cmd /c "timeout /t 2 /nobreak >nul & start "" "http://127.0.0.1:5000""
+start "" /b cmd /c "ping -n 3 127.0.0.1 >nul & start "" "%SUBKIT_URL%""
 
 ".venv\Scripts\python.exe" -B app.py
 if errorlevel 1 (

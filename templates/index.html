@@ -23,24 +23,39 @@
 </head>
 
 <body class="bg-[#F5F5F7] dark:bg-[#1C1C1E] text-[#1D1D1F] dark:text-white antialiased selection:bg-[#007AFF]/20">
-    <!-- Floating Glass Navigation Bar -->
-    <header
-        class="nav-bar sticky top-0 z-30 transition-all duration-200 backdrop-blur-xl bg-[#F5F5F7]/75 dark:bg-[#1C1C1E]/75">
-        <div class="nav-bar__inner max-w-2xl mx-auto px-6 sm:px-10 py-4">
+    <!-- Subtle Matrix Rain Background (Sinhala + English + SRT Timecodes) -->
+    <canvas id="matrix-bg" class="matrix-bg" aria-hidden="true"></canvas>
+
+    <!-- Header Card -->
+    <header class="relative z-10 max-w-2xl mx-auto px-4 sm:px-6 pt-4">
+        <div
+            class="nav-bar nav-bar__inner glass-card rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 transition-all duration-200 backdrop-blur-xl flex items-center justify-between gap-4">
             <div class="min-w-0">
-                <h1 class="nav-bar__title text-2xl sm:text-[32px] font-bold tracking-tight leading-tight">
+                <h1 class="nav-bar__title text-xl sm:text-2xl font-bold tracking-tight leading-tight">
                     SubKit
                 </h1>
-                <p class="nav-bar__subtitle text-xs sm:text-[13px] text-[#6E6E73] dark:text-[#98989D] mt-1">
+                <p class="nav-bar__subtitle text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5">
                     Extract MKV subtitle tracks or translate .srt subtitles into Sinhala.
                 </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="https://github.com/c8rtoffe/SubKit" target="_blank" rel="noopener noreferrer"
+                    aria-label="GitHub Repository" title="GitHub"
+                    class="w-9 h-9 rounded-xl inline-flex items-center justify-center bg-[#767680]/10 dark:bg-[#767680]/25 text-[#1D1D1F] dark:text-white hover:bg-[#007AFF]/15 hover:text-[#007AFF] dark:hover:text-[#0A84FF] transition-colors">
+                    <i data-lucide="github" class="w-[18px] h-[18px]"></i>
+                </a>
+                <a href="https://github.com/sponsors/c8rtoffe" target="_blank" rel="noopener noreferrer"
+                    aria-label="Donate" title="Donate"
+                    class="w-9 h-9 rounded-xl inline-flex items-center justify-center bg-[#767680]/10 dark:bg-[#767680]/25 text-[#FF3B30] dark:text-[#FF453A] hover:bg-[#FF3B30]/15 transition-colors">
+                    <i data-lucide="heart" class="w-[18px] h-[18px]"></i>
+                </a>
             </div>
         </div>
     </header>
 
-    <main class="page max-w-2xl mx-auto px-6 sm:px-10 pt-6 pb-14 space-y-6">
+    <main class="page relative z-10 max-w-2xl mx-auto px-4 sm:px-6 pt-6 pb-14 space-y-6">
         <!-- File Source Card -->
-        <section aria-label="MKV File Source">
+        <section aria-labelledby="source-heading">
             <!-- Primary Tile: Native File Picker Only -->
             <div class="bento-card glass-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
                 <div class="space-y-3">
@@ -177,7 +192,8 @@
 
                 <!-- Mode 2: Translate (Sinhala Only · DeepSeek V4.1 Flash) -->
                 <div id="panel-translate" role="tabpanel" aria-labelledby="mode-translate-btn" class="space-y-3" hidden>
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E6E73] dark:text-[#98989D]">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E6E73] dark:text-[#98989D]">
                         <p>
                             Translates into <strong>Sinhala (.si.srt)</strong> · <strong>DeepSeek V4.1 Flash</strong>
                         </p>
@@ -185,17 +201,20 @@
                             <span id="nav-balance-pill"
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-black/5 dark:bg-white/10 text-[#1D1D1F] dark:text-white text-xs font-semibold"
                                 hidden>
-                                <i data-lucide="wallet" class="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF] shrink-0"></i>
+                                <i data-lucide="wallet"
+                                    class="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF] shrink-0"></i>
                                 <span id="nav-balance-text">$0.0000</span>
                             </span>
                             <span
-                                class="inline-flex items-center px-3 py-1.5 rounded-[10px] bg-[#34C759]/15 dark:bg-[#30D158]/18 text-[#1B7F37] dark:text-[#30D158] text-xs font-semibold">
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#34C759]/15 dark:bg-[#30D158]/18 text-[#1B7F37] dark:text-[#30D158] text-xs font-semibold">
+                                <i data-lucide="circle-check" class="w-3.5 h-3.5 shrink-0"></i>
                                 <span id="api-key-status-text">API key saved</span>
                             </span>
                             <span id="api-key-manage-btns" class="inline-flex items-center">
                                 <button id="change-key-btn" type="button"
-                                    class="btn btn--secondary px-3 py-1.5 rounded-[10px] text-xs font-semibold">
-                                    Change key
+                                    class="btn btn--secondary px-3 py-1.5 rounded-[10px] text-xs font-semibold inline-flex items-center gap-1.5">
+                                    <i data-lucide="square-pen" class="w-3.5 h-3.5 shrink-0"></i>
+                                    <span>Change key</span>
                                 </button>
                             </span>
                         </div>
@@ -208,15 +227,21 @@
                         </label>
                         <div class="flex flex-col sm:flex-row gap-2">
                             <input id="api-key-input" type="password"
-                                class="select-field flex-1 min-h-[44px] px-3 rounded-[10px] text-[14px]"
+                                class="select-field flex-1 min-w-0 min-h-[44px] px-3 rounded-[10px] text-[14px]"
                                 placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false">
                             <button id="save-key-btn" type="button"
                                 class="btn btn--secondary min-h-[44px] px-4 rounded-[10px] text-sm font-semibold shrink-0">
                                 Save Key
                             </button>
                             <button id="remove-key-btn" type="button"
-                                class="btn btn--secondary min-h-[44px] px-4 rounded-[10px] text-sm font-semibold shrink-0" hidden>
+                                class="btn btn--secondary min-h-[44px] px-4 rounded-[10px] text-sm font-semibold shrink-0"
+                                hidden>
                                 Remove
+                            </button>
+                            <button id="cancel-key-btn" type="button"
+                                class="btn btn--secondary min-h-[44px] px-4 rounded-[10px] text-sm font-semibold shrink-0"
+                                hidden>
+                                Cancel
                             </button>
                         </div>
                         <p class="text-[11px] text-[#6E6E73] dark:text-[#98989D]">

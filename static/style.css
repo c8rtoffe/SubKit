@@ -6,13 +6,13 @@
 :root {
     --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont,
         "SF Pro Text", "SF Pro Display", "Segoe UI Variable", "Segoe UI",
-        "Iskoola Pota", "Noto Sans Sinhala", Helvetica, Arial, sans-serif;
+        "Sinhala Sangam MN", "Iskoola Pota", "Noto Sans Sinhala", Helvetica, Arial, sans-serif;
 
     --color-bg: #F5F5F7;
     --color-nav-bg: rgba(245, 245, 247, 0.74);
     --color-nav-solid: #F5F5F7;
-    --color-surface: rgba(255, 255, 255, 0.86);
-    --color-surface-solid: #FFFFFF;
+    --color-surface: rgba(245, 245, 247, 0.86);
+    --color-surface-solid: #F5F5F7;
     --color-surface-hover: rgba(0, 122, 255, 0.05);
     --color-surface-selected: rgba(0, 122, 255, 0.09);
     --color-field-bg: rgba(118, 118, 128, 0.11);
@@ -43,7 +43,6 @@
     --radius-control: 0.625rem;
     --radius-pill: 999px;
     --shadow-glass: 0 2px 10px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.03);
-    --shadow-nav-scrolled: 0 1px 0 var(--color-separator), 0 8px 24px rgba(0, 0, 0, 0.05);
     --focus-ring: 0 0 0 4px var(--color-accent-ring);
 
     --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
@@ -56,8 +55,8 @@
         --color-bg: #1C1C1E;
         --color-nav-bg: rgba(28, 28, 30, 0.76);
         --color-nav-solid: #1C1C1E;
-        --color-surface: rgba(44, 44, 46, 0.84);
-        --color-surface-solid: #2C2C2E;
+        --color-surface: rgba(28, 28, 30, 0.86);
+        --color-surface-solid: #1C1C1E;
         --color-surface-hover: rgba(10, 132, 255, 0.10);
         --color-surface-selected: rgba(10, 132, 255, 0.17);
         --color-field-bg: rgba(118, 118, 128, 0.24);
@@ -84,7 +83,6 @@
         --color-info-bg: rgba(10, 132, 255, 0.16);
         --color-skeleton: rgba(118, 118, 128, 0.28);
         --shadow-glass: 0 4px 20px rgba(0, 0, 0, 0.28);
-        --shadow-nav-scrolled: 0 1px 0 var(--color-separator), 0 8px 24px rgba(0, 0, 0, 0.34);
     }
 }
 
@@ -107,6 +105,7 @@ body {
     background-color: var(--color-bg);
     color: var(--color-text-primary);
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
 }
 
 /* Frosted Glass Chrome & Cards */
@@ -125,10 +124,6 @@ body {
         backdrop-filter: blur(18px) saturate(160%);
         -webkit-backdrop-filter: blur(18px) saturate(160%);
     }
-}
-
-.nav-bar--scrolled {
-    box-shadow: var(--shadow-nav-scrolled);
 }
 
 .glass-card {
@@ -510,6 +505,12 @@ body {
     background-color: var(--color-field-bg);
 }
 
+@media (max-width: 380px) {
+    .segmented-control:not([hidden]) {
+        grid-template-columns: 1fr;
+    }
+}
+
 .segment-btn {
     min-height: 2.375rem;
     padding: 0.4375rem 0.75rem;
@@ -612,5 +613,28 @@ body {
     :root {
         --color-separator: rgba(255, 255, 255, 0.42);
         --color-text-secondary: #D1D1D6;
+    }
+}
+
+/* Subtle Matrix Rain Background Canvas */
+.matrix-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.55;
+}
+
+@media (prefers-color-scheme: dark) {
+    .matrix-bg {
+        opacity: 0.65;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .matrix-bg {
+        display: none;
     }
 }

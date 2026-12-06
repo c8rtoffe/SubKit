@@ -13,6 +13,7 @@ if (typeof tailwind !== "undefined") {
                         "BlinkMacSystemFont",
                         '"Segoe UI Variable"',
                         '"Segoe UI"',
+                        '"Sinhala Sangam MN"',
                         '"Iskoola Pota"',
                         '"Noto Sans Sinhala"',
                         "sans-serif",

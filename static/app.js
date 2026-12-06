@@ -5,7 +5,6 @@
     const SUCCESS_DISMISS_MS = 5000;
     const TRANSLATE_MODEL_ID = "deepseek/deepseek-v4.1-flash";
 
-    const navBar = document.querySelector(".nav-bar");
     const navBalancePill = document.getElementById("nav-balance-pill");
     const navBalanceText = document.getElementById("nav-balance-text");
     const selectedFileName = document.getElementById("selected-file-name");
@@ -34,6 +33,7 @@
     const apiKeyManageBtns = document.getElementById("api-key-manage-btns");
     const changeKeyBtn = document.getElementById("change-key-btn");
     const removeKeyBtn = document.getElementById("remove-key-btn");
+    const cancelKeyBtn = document.getElementById("cancel-key-btn");
     const apiKeyEntryRow = document.getElementById("api-key-entry-row");
     const apiKeyInput = document.getElementById("api-key-input");
     const saveKeyBtn = document.getElementById("save-key-btn");
@@ -349,6 +349,7 @@
         saveKeyBtn.disabled = busy;
         changeKeyBtn.disabled = busy;
         removeKeyBtn.disabled = busy;
+        cancelKeyBtn.disabled = busy;
         updateActionButtonsState();
 
         const rows = tracksList.querySelectorAll(".track-row");
@@ -655,22 +656,20 @@
         if (apiKeyConfigured && !isEditingKey) {
             apiKeyStatusRow.hidden = false;
             apiKeyEntryRow.hidden = true;
+            cancelKeyBtn.hidden = true;
             if (apiKeySource === "env") {
                 apiKeyStatusText.textContent = "Using OPENROUTER_API_KEY env var";
                 apiKeyManageBtns.hidden = true;
             } else {
                 apiKeyStatusText.textContent = "API key saved";
                 apiKeyManageBtns.hidden = false;
-                changeKeyBtn.textContent = "Change key";
             }
             animateReveal(apiKeyStatusRow, { y: 4 });
         } else {
             apiKeyStatusRow.hidden = !apiKeyConfigured;
             apiKeyEntryRow.hidden = false;
-            if (apiKeyConfigured && apiKeySource !== "env") {
-                apiKeyManageBtns.hidden = false;
-                changeKeyBtn.textContent = "Cancel";
-            }
+            apiKeyManageBtns.hidden = true;
+            cancelKeyBtn.hidden = !(apiKeyConfigured && apiKeySource !== "env");
             removeKeyBtn.hidden = !(apiKeyConfigured && apiKeySource === "saved");
         }
         updateActionButtonsState();
@@ -711,7 +710,6 @@
             apiKeySource = data.api_key_source || "none";
             isEditingKey = !apiKeyConfigured;
             renderApiKeyState();
-            updateActionButtonsState();
             refreshOpenRouterBalance();
         } catch (_err) {
             // Keep graceful defaults if config fetch fails.
@@ -840,13 +838,6 @@
         animateReveal(usageSummary, { y: 8 });
     }
 
-    function syncScrollChrome() {
-        if (navBar) {
-            navBar.classList.toggle("nav-bar--scrolled", window.scrollY > 4);
-        }
-    }
-
-    window.addEventListener("scroll", syncScrollChrome, { passive: true });
     attachPointerPress(resetBtn, () => resetBtn.disabled);
     attachPointerPress(browseBtn, () => browseBtn.disabled);
     attachPointerPress(extractBtn, () => extractBtn.disabled);
@@ -854,20 +845,25 @@
     attachPointerPress(saveKeyBtn, () => saveKeyBtn.disabled);
     attachPointerPress(changeKeyBtn, () => changeKeyBtn.disabled);
     attachPointerPress(removeKeyBtn, () => removeKeyBtn.disabled);
+    attachPointerPress(cancelKeyBtn, () => cancelKeyBtn.disabled);
+
+    cancelKeyBtn.addEventListener("click", () => {
+        if (isBusy) {
+            return;
+        }
+        isEditingKey = false;
+        apiKeyInput.value = "";
+        renderApiKeyState();
+    });
 
     changeKeyBtn.addEventListener("click", () => {
         if (isBusy) {
             return;
         }
-        isEditingKey = !isEditingKey;
-        if (!isEditingKey) {
-            apiKeyInput.value = "";
-        }
+        isEditingKey = true;
         renderApiKeyState();
-        if (isEditingKey) {
-            animateReveal(apiKeyEntryRow, { y: 6 });
-            apiKeyInput.focus();
-        }
+        animateReveal(apiKeyEntryRow, { y: 6 });
+        apiKeyInput.focus();
     });
 
     apiKeyInput.addEventListener("keydown", (event) => {
@@ -1016,6 +1012,7 @@
         }
 
         setBusy(true);
+        tracksSection.hidden = true;
         showFeedback(
             `Extracting track #${selectedTrackNumber}. Large MKV files may take a moment...`,
             "info",
@@ -1033,6 +1030,7 @@
             });
 
             if (!response.ok) {
+                tracksSection.hidden = false;
                 const msg = await readErrorMessage(
                     response,
                     "Failed to extract subtitles from the selected track."
@@ -1054,6 +1052,7 @@
                 autoDismiss: true,
             });
         } catch (_err) {
+            tracksSection.hidden = false;
             showFeedback(
                 "Could not reach the local server while extracting subtitles.",
                 "error"
@@ -1071,6 +1070,7 @@
         const isDirectSrt = selectedFileType === "srt";
         const modelId = TRANSLATE_MODEL_ID;
         setBusy(true);
+        tracksSection.hidden = true;
         usageSummary.hidden = true;
         showFeedback(
             isDirectSrt
@@ -1102,6 +1102,7 @@
             });
 
             if (!response.ok) {
+                tracksSection.hidden = false;
                 const msg = await readErrorMessage(
                     response,
                     "Failed to translate subtitles via OpenRouter."
@@ -1133,6 +1134,7 @@
                 { autoDismiss: false }
             );
         } catch (_err) {
+            tracksSection.hidden = false;
             showFeedback(
                 "Could not reach the local server while translating subtitles.",
                 "error"
@@ -1142,10 +1144,135 @@
         }
     });
 
+    function initMatrixRain() {
+        const canvas = document.getElementById("matrix-bg");
+        if (!canvas || prefersReducedMotion()) {
+            return;
+        }
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+            return;
+        }
+
+        const sinhalaChars = [
+            "අ", "ආ", "ඉ", "උ", "එ", "ඔ", "ක", "ග", "ත",
+            "ද", "න", "ප", "ම", "ය", "ර", "ල", "ව", "ස", "හ",
+        ];
+        const englishChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+        const timecodeChars = "0123456789:,-".split("");
+
+        const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+        const fontSize = 15;
+        const columnWidth = 22;
+        const frameIntervalMs = 55;
+
+        let width = 0;
+        let height = 0;
+        let columns = 0;
+        let drops = [];
+        let lastFrameTime = 0;
+        let rafId = null;
+
+        function pickChar() {
+            const roll = Math.random();
+            if (roll < 0.55) {
+                return englishChars[Math.floor(Math.random() * englishChars.length)];
+            }
+            if (roll < 0.80) {
+                return sinhalaChars[Math.floor(Math.random() * sinhalaChars.length)];
+            }
+            return timecodeChars[Math.floor(Math.random() * timecodeChars.length)];
+        }
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            columns = Math.ceil(width / columnWidth);
+            const nextDrops = new Array(columns);
+            for (let i = 0; i < columns; i++) {
+                nextDrops[i] = i < drops.length
+                    ? drops[i]
+                    : Math.floor(Math.random() * -(height / fontSize));
+            }
+            drops = nextDrops;
+
+            ctx.fillStyle = darkQuery.matches ? "#1C1C1E" : "#F5F5F7";
+            ctx.fillRect(0, 0, width, height);
+        }
+
+        function drawFrame(now) {
+            rafId = window.requestAnimationFrame(drawFrame);
+            if (document.hidden || now - lastFrameTime < frameIntervalMs) {
+                return;
+            }
+            lastFrameTime = now;
+
+            const isDark = darkQuery.matches;
+            ctx.fillStyle = isDark
+                ? "rgba(28, 28, 30, 0.14)"
+                : "rgba(245, 245, 247, 0.16)";
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.font = `500 ${fontSize}px "Sinhala Sangam MN", "Noto Sans Sinhala", "Inter", monospace`;
+            ctx.textAlign = "center";
+
+            const darkTrailPalette = [
+                "rgba(10, 132, 255, 0.45)",   // Apple Blue (#0A84FF)
+                "rgba(92, 174, 255, 0.36)",   // Apple Light Blue (#5CAEFF)
+                "rgba(152, 152, 157, 0.30)",  // Apple Gray (#98989D)
+            ];
+            const lightTrailPalette = [
+                "rgba(0, 122, 255, 0.32)",    // Apple Blue (#007AFF)
+                "rgba(0, 98, 204, 0.26)",     // Apple Deep Blue (#0062CC)
+                "rgba(110, 110, 115, 0.22)",  // Apple Gray (#6E6E73)
+            ];
+
+            const centerHalfWidth = 336; // max-w-2xl (672px) / 2
+            const centerLeft = width * 0.5 - centerHalfWidth;
+            const centerRight = width * 0.5 + centerHalfWidth;
+
+            for (let i = 0; i < columns; i++) {
+                const y = drops[i] * fontSize;
+                const x = i * columnWidth + columnWidth * 0.5;
+                if (y > 0 && (x < centerLeft || x > centerRight)) {
+                    const char = pickChar();
+                    ctx.fillStyle = isDark
+                        ? darkTrailPalette[i % darkTrailPalette.length]
+                        : lightTrailPalette[i % lightTrailPalette.length];
+                    ctx.fillText(char, x, y);
+                }
+
+                if (y > height && Math.random() > 0.965) {
+                    drops[i] = Math.floor(Math.random() * -12);
+                } else {
+                    drops[i] += 1;
+                }
+            }
+        }
+
+        resizeCanvas();
+        window.addEventListener("resize", resizeCanvas, { passive: true });
+        if (typeof darkQuery.addEventListener === "function") {
+            darkQuery.addEventListener("change", resizeCanvas);
+        }
+        rafId = window.requestAnimationFrame(drawFrame);
+
+        window.addEventListener("beforeunload", () => {
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+            }
+        });
+    }
+
     initLucideIcons();
     initSmoothScrollAndMotion();
+    initMatrixRain();
     updateSelectedFileUI("");
     setMode("original");
-    syncScrollChrome();
     loadTranslateConfig();
 })();
