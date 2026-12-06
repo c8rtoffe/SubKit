@@ -1,6 +1,4 @@
-<img src="static/banner.jpg" alt="SubKit Banner" width="100%" />
-
-# SubKit
+<h1><img src="static/favicon.svg" alt="SubKit" width="36" height="36" align="absmiddle" />&nbsp; SubKit</h1>
 
 **Extract `.mkv` subtitle tracks and translate `.srt` files into Sinhala.**  
 Local-first. Zero-copy disk streaming. No FFmpeg or MKVToolNix required.
