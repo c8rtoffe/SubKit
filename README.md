@@ -1,4 +1,4 @@
-<img src="static/favicon.svg" alt="SubKit" width="68" height="68" />
+<img src="static/banner.jpg" alt="SubKit Banner" width="100%" />
 
 # SubKit
 
