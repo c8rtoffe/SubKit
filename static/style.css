@@ -588,6 +588,7 @@ body {
 }
 
 @media (prefers-reduced-transparency: reduce) {
+
     .nav-bar,
     .glass-card {
         background: var(--color-surface-solid);

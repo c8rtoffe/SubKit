@@ -68,7 +68,7 @@ flowchart LR
 
 1. Clone or download this repository.
 2. Double-click **`run.bat`** in the project folder:
-   - On the first run, it automatically creates a `.venv` virtual environment and installs pinned dependencies (`Flask`, `py_subtitle_extractor`, `pytest`).
+   - On the first run, it automatically creates a `.venv` virtual environment and installs pinned dependencies (`Flask`, `py_subtitle_extractor`, `pytest`, `rich`).
    - Starts the local server at `http://127.0.0.1:5000` and opens your default browser automatically.
 3. Click **Choose MKV or SRT File...**:
    - **Pick an `.mkv` file** → Inspect all embedded subtitle tracks, select any supported text track, and choose **Download Original .srt** or **Translate (OpenRouter)**.
@@ -151,7 +151,7 @@ SubKit/
 ├── app.py                        # Flask entry point, localhost security guards, HTTP routes & logging
 ├── config.py                     # Centralized immutable configuration & env overrides
 ├── run.bat                       # Windows one-click launcher (.venv setup + browser launch)
-├── requirements.txt              # Pinned dependencies (Flask, py_subtitle_extractor, pytest)
+├── requirements.txt              # Pinned dependencies (Flask, py_subtitle_extractor, pytest, rich)
 ├── services/
 │   ├── subtitle_service.py       # Matroska track inspection, ASS cleanup & SRT extraction
 │   └── translation_service.py    # Batched OpenRouter SRT translation, credit & cost accounting
@@ -160,7 +160,8 @@ SubKit/
 │   ├── file_picker.py            # Thread-safe native Windows Explorer file dialog (Tkinter)
 │   ├── filename_sanitizer.py     # Windows-safe Unicode filenames & RFC 5987 Content-Disposition
 │   ├── path_validator.py         # Path normalization, long-path (\\?\) & Windows lock error handling
-│   └── secret_store.py           # Windows DPAPI encryption/decryption for OpenRouter API keys
+│   ├── secret_store.py           # Windows DPAPI encryption/decryption for OpenRouter API keys
+│   └── terminal_ui.py            # Rich-powered terminal startup banner matching the web theme
 ├── templates/
 │   └── index.html                # Single-page glassmorphism Bento UI (light & dark mode)
 ├── static/

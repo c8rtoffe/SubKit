@@ -1084,16 +1084,16 @@
             const endpoint = isDirectSrt ? "/api/translate-srt" : "/api/translate";
             const requestBody = isDirectSrt
                 ? {
-                      file_path: selectedFilePath,
-                      target_language: "si",
-                      model: modelId,
-                  }
+                    file_path: selectedFilePath,
+                    target_language: "si",
+                    model: modelId,
+                }
                 : {
-                      file_path: selectedFilePath,
-                      track_number: selectedTrackNumber,
-                      target_language: "si",
-                      model: modelId,
-                  };
+                    file_path: selectedFilePath,
+                    track_number: selectedTrackNumber,
+                    target_language: "si",
+                    model: modelId,
+                };
 
             const response = await fetch(endpoint, {
                 method: "POST",

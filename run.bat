@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 setlocal
 set "PYTHONDONTWRITEBYTECODE=1"
 title SubKit
@@ -33,7 +34,7 @@ if not exist ".venv\Scripts\python.exe" (
     )
 )
 
-".venv\Scripts\python.exe" -B -c "import flask, py_subtitle_extractor" >nul 2>&1
+".venv\Scripts\python.exe" -B -c "import flask, py_subtitle_extractor, rich" >nul 2>&1
 if errorlevel 1 (
     echo Installing required packages ^(first run only^)...
     ".venv\Scripts\python.exe" -B -m pip install --quiet --disable-pip-version-check -r requirements.txt
@@ -45,14 +46,7 @@ if errorlevel 1 (
 )
 
 cls
-echo.
-echo   +----------------------------------------------+
-echo   ^|  SubKit  -  MKV ^& SRT Subtitle Tool          ^|
-echo   +----------------------------------------------+
-echo   ^|  URL    http://127.0.0.1:5000                ^|
-echo   ^|  Stop   Press Ctrl+C or close this window    ^|
-echo   +----------------------------------------------+
-echo.
+".venv\Scripts\python.exe" -B -m utils.terminal_ui
 
 start "" /b cmd /c "timeout /t 2 /nobreak >nul & start "" "http://127.0.0.1:5000""
 
