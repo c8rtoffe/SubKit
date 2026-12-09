@@ -77,8 +77,9 @@ def build_minimal_mkv_bytes(
 
 @pytest.fixture(autouse=True)
 def isolate_local_appdata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep DPAPI secret storage isolated inside pytest tmp_path."""
+    """Keep secret storage isolated inside pytest tmp_path on Windows and POSIX."""
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local_appdata"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg_config"))
 
 
 @pytest.fixture()

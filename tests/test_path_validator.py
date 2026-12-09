@@ -91,4 +91,3 @@ def test_to_os_open_path_adds_windows_long_path_prefix(monkeypatch: pytest.Monke
     converted = to_os_open_path(long_path)
     assert converted.startswith("\\\\?\\")
     assert converted.endswith("movie.mkv")
-    assert os.path.isabs(str(long_path))

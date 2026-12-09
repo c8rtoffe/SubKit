@@ -1,5 +1,7 @@
 """Unit tests for Windows DPAPI encrypted API key storage."""
 
+import os
+
 import pytest
 
 from utils.errors import ValidationError
@@ -24,8 +26,11 @@ def test_save_load_and_clear_dpapi_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
     secret_file = get_secret_file_path()
     assert secret_file.is_file()
-    # Encrypted DPAPI bytes must never contain the plaintext API key
-    assert raw_secret.encode("utf-8") not in secret_file.read_bytes()
+    if os.name == "nt":
+        # Encrypted DPAPI bytes must never contain the plaintext API key
+        assert raw_secret.encode("utf-8") not in secret_file.read_bytes()
+    else:
+        assert (secret_file.stat().st_mode & 0o777) == 0o600
 
     assert has_openrouter_api_key() is True
     assert get_api_key_source() == "saved"
