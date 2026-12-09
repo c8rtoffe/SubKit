@@ -6,6 +6,7 @@ sys.dont_write_bytecode = True
 
 import logging
 from logging.handlers import RotatingFileHandler
+import os
 from pathlib import Path
 import re
 from typing import Any, Optional
@@ -158,6 +159,7 @@ def _build_translated_srt_response(
         if translated.usage.cost_usd is not None
         else "unknown"
     )
+    response.headers["X-Translation-Fallback-Cues"] = str(translated.fallback_count)
     return response
 
 
@@ -275,6 +277,7 @@ def create_app(config: Optional[AppConfig] = None) -> Flask:
             {
                 "api_key_configured": is_api_key_configured(),
                 "api_key_source": get_api_key_source(),
+                "storage_mode": "dpapi" if os.name == "nt" else "local_file",
                 "languages": list(TARGET_LANGUAGES),
                 "models": list(SUGGESTED_MODELS),
                 "default_model": cfg.default_translation_model,
@@ -326,7 +329,7 @@ def create_app(config: Optional[AppConfig] = None) -> Flask:
         """Validate a local .srt file path and return its filename and cue count."""
         payload = _parse_json_object()
         srt_path = validate_srt_path(payload.get("file_path"))
-        _, cue_count = read_srt_file(srt_path)
+        _, cue_count = read_srt_file(srt_path, max_bytes=cfg.max_srt_file_bytes)
         return jsonify(
             {
                 "file_name": srt_path.name,
@@ -364,7 +367,7 @@ def create_app(config: Optional[AppConfig] = None) -> Flask:
         payload = _parse_json_object()
         raw_path = payload.get("file_path")
         srt_path = validate_srt_path(raw_path)
-        srt_content, _ = read_srt_file(srt_path)
+        srt_content, _ = read_srt_file(srt_path, max_bytes=cfg.max_srt_file_bytes)
         translated = translation_service.translate_srt(
             srt_content,
             target_language=payload.get("target_language") or "si",
@@ -429,9 +432,18 @@ if __name__ == "__main__":
     application = create_app()
     app_cfg: AppConfig = application.config["APP_CONFIG"]
     logger.info("Starting SubKit at http://%s:%d", app_cfg.host, app_cfg.port)
-    application.run(
-        host=app_cfg.host,
-        port=app_cfg.port,
-        debug=app_cfg.debug,
-        threaded=True,
-    )
+    try:
+        application.run(
+            host=app_cfg.host,
+            port=app_cfg.port,
+            debug=app_cfg.debug,
+            threaded=True,
+        )
+    except OSError as exc:
+        logger.error("Failed to bind http://%s:%d: %s", app_cfg.host, app_cfg.port, exc)
+        print(
+            f"\n[ERROR] Could not start SubKit on http://{app_cfg.host}:{app_cfg.port} ({exc}).\n"
+            f"Port {app_cfg.port} may already be in use. Set MKV_EXTRACTOR_PORT=5001 and try again.\n",
+            file=sys.stderr,
+        )
+        raise SystemExit(1) from exc

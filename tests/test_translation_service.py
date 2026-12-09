@@ -194,3 +194,49 @@ def test_translate_preserves_all_cues_when_input_has_duplicate_cue_numbers(
     assert result.cue_count == 2
     assert "1\n00:00:01,000 --> 00:00:02,000\nපළමු පේළිය\n\n" in result.translated_srt
     assert "2\n00:00:03,000 --> 00:00:04,000\nදෙවන පේළිය\n\n" in result.translated_srt
+
+
+def test_parse_srt_handles_whitespace_blank_lines_and_utf16_files(tmp_path: Path) -> None:
+    """Whitespace-only separator lines split cues cleanly, and UTF-16 BOM SRT files decode properly."""
+    spaced = (
+        "1\n00:00:01,000 --> 00:00:02,000\nCue one\n"
+        "   \n"
+        "2\n00:00:03,000 --> 00:00:04,000\nCue two\n\n"
+    )
+    blocks = parse_srt_blocks(spaced)
+    assert len(blocks) == 2
+
+    utf16_srt = tmp_path / "Utf16.srt"
+    utf16_srt.write_bytes(spaced.encode("utf-16"))
+    decoded, count = read_srt_file(utf16_srt)
+    assert count == 2
+    assert "Cue one" in decoded
+
+
+def test_translate_tracks_fallback_count_and_extracts_embedded_json(
+    app_config: AppConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Missing translated cue keys increment fallback_count and preamble around JSON is ignored."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test-key")
+
+    def fake_urlopen(_req: Any, timeout: int = 90) -> _FakeHTTPResponse:
+        return _FakeHTTPResponse(
+            {
+                "choices": [
+                    {"message": {"content": 'Here is the JSON:\n{"1": "හරි"}\nDone.'}}
+                ],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15, "cost": 0.0001},
+            }
+        )
+
+    monkeypatch.setattr("services.translation_service.urlopen", fake_urlopen)
+    service = OpenRouterTranslationService(app_config)
+    srt_in = (
+        "1\n00:00:01,000 --> 00:00:02,000\nOkay\n\n"
+        "2\n00:00:03,000 --> 00:00:04,000\nMissed cue\n\n"
+    )
+    result = service.translate_srt(srt_in, target_language="si")
+    assert result.cue_count == 2
+    assert result.fallback_count == 1
+    assert "හරි" in result.translated_srt
+    assert "Missed cue" in result.translated_srt

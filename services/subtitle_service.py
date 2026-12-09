@@ -32,6 +32,10 @@ from utils.path_validator import (
 logger = logging.getLogger(__name__)
 
 EBML_MAGIC: bytes = b"\x1a\x45\xdf\xa3"
+ASS_DRAWING_SPAN_RE = re.compile(
+    r"\{[^{}]*\\p[1-9][0-9]*[^{}]*\}.*?(?:\{[^{}]*\\p0[^{}]*\}|$)",
+    re.DOTALL,
+)
 ASS_OVERRIDE_TAG_RE = re.compile(r"\{[^{}]*\}")
 ASS_NEWLINE_RE = re.compile(r"\\[Nn]")
 ASS_HARD_SPACE_RE = re.compile(r"\\h")
@@ -147,6 +151,7 @@ def _clean_ass_dialogue(raw_text: str) -> str:
     ):
         text = parts[ASS_FIELD_PREFIX_COMMAS]
 
+    text = ASS_DRAWING_SPAN_RE.sub("", text)
     text = ASS_NEWLINE_RE.sub("\n", text)
     text = ASS_HARD_SPACE_RE.sub(" ", text)
     text = ASS_OVERRIDE_TAG_RE.sub("", text)

@@ -25,15 +25,27 @@ logger = logging.getLogger(__name__)
 MAX_MODEL_ID_LENGTH: int = 120
 MAX_SRT_FILE_BYTES: int = 10 * 1024 * 1024
 OPENROUTER_CREDITS_TIMEOUT_SECONDS: int = 10
-SRT_BLOCK_SPLIT_RE = re.compile(r"\r?\n\r?\n+")
+SRT_BLOCK_SPLIT_RE = re.compile(r"\r?\n(?:[ \t]*\r?\n)+")
 JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 TARGET_LANGUAGES: tuple[dict[str, str], ...] = (
     {"code": "si", "name": "Sinhala"},
+    {"code": "en", "name": "English"},
+    {"code": "ta", "name": "Tamil"},
+    {"code": "hi", "name": "Hindi"},
+    {"code": "ja", "name": "Japanese"},
+    {"code": "ko", "name": "Korean"},
+    {"code": "zh", "name": "Chinese (Simplified)"},
+    {"code": "es", "name": "Spanish"},
+    {"code": "fr", "name": "French"},
+    {"code": "de", "name": "German"},
+    {"code": "ar", "name": "Arabic"},
 )
 
 SUGGESTED_MODELS: tuple[dict[str, str], ...] = (
     {"id": "deepseek/deepseek-v4.1-flash", "label": "DeepSeek: V4.1 Flash"},
+    {"id": "google/gemini-2.5-flash", "label": "Google: Gemini 2.5 Flash"},
+    {"id": "openai/gpt-4o-mini", "label": "OpenAI: GPT-4o mini"},
 )
 
 _LANGUAGE_MAP: dict[str, str] = {item["code"]: item["name"] for item in TARGET_LANGUAGES}
@@ -59,6 +71,7 @@ class TranslationResult:
     target_language_code: str
     target_language_name: str
     usage: TranslationUsage
+    fallback_count: int = 0
 
 
 def is_api_key_configured() -> bool:
@@ -128,26 +141,39 @@ def build_srt_from_blocks(blocks: Sequence[tuple[int, str, str]]) -> str:
     return "".join(parts)
 
 
-def read_srt_file(srt_path: Path) -> tuple[str, int]:
-    """Read an existing .srt file safely and return (decoded_text, valid_cue_count)."""
-    open_path = to_os_open_path(srt_path)
-    try:
-        file_size = os.stat(open_path).st_size
-        if file_size > MAX_SRT_FILE_BYTES:
-            raise ValidationError("This .srt file is larger than the 10 MB limit.")
-        with open(open_path, "rb") as handle:
-            raw_bytes = handle.read(MAX_SRT_FILE_BYTES + 1)
-    except OSError as exc:
-        raise map_os_error(exc) from exc
-
-    if len(raw_bytes) > MAX_SRT_FILE_BYTES:
-        raise ValidationError("This .srt file is larger than the 10 MB limit.")
-
+def _decode_srt_bytes(raw_bytes: bytes) -> str:
+    """Decode raw subtitle bytes handling UTF-8 BOM, UTF-16 BOM/LE/BE, and cp1252."""
+    if raw_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw_bytes.decode("utf-16", errors="replace")
     try:
         decoded = raw_bytes.decode("utf-8-sig")
     except UnicodeDecodeError:
-        decoded = raw_bytes.decode("cp1252", errors="replace")
+        if b"\x00" in raw_bytes[:512]:
+            return raw_bytes.decode("utf-16-le", errors="replace").lstrip("\ufeff")
+        return raw_bytes.decode("cp1252", errors="replace")
 
+    if "\x00" in decoded[:512]:
+        return raw_bytes.decode("utf-16-le", errors="replace").lstrip("\ufeff")
+    return decoded
+
+
+def read_srt_file(srt_path: Path, max_bytes: int = MAX_SRT_FILE_BYTES) -> tuple[str, int]:
+    """Read an existing .srt file safely and return (decoded_text, valid_cue_count)."""
+    open_path = to_os_open_path(srt_path)
+    limit_mb = max(1, round(max_bytes / (1024 * 1024)))
+    try:
+        file_size = os.stat(open_path).st_size
+        if file_size > max_bytes:
+            raise ValidationError(f"This .srt file is larger than the {limit_mb} MB limit.")
+        with open(open_path, "rb") as handle:
+            raw_bytes = handle.read(max_bytes + 1)
+    except OSError as exc:
+        raise map_os_error(exc) from exc
+
+    if len(raw_bytes) > max_bytes:
+        raise ValidationError(f"This .srt file is larger than the {limit_mb} MB limit.")
+
+    decoded = _decode_srt_bytes(raw_bytes)
     blocks = parse_srt_blocks(decoded)
     if not blocks:
         raise EmptySubtitlesError(
@@ -193,6 +219,19 @@ def validate_model_id(raw_model: Any, default_model: str) -> str:
 def _strip_json_fences(raw_text: str) -> str:
     """Strip optional markdown code fences surrounding JSON output."""
     return JSON_FENCE_RE.sub("", raw_text.strip()).strip()
+
+
+def _parse_json_object_response(raw_content: str) -> Any:
+    """Parse a JSON object from model output, tolerating markdown fences or preamble."""
+    cleaned = _strip_json_fences(raw_content)
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        first_brace = cleaned.find("{")
+        last_brace = cleaned.rfind("}")
+        if first_brace != -1 and last_brace > first_brace:
+            return json.loads(cleaned[first_brace : last_brace + 1])
+        raise
 
 
 def _extract_cost(usage_obj: dict[str, Any]) -> Optional[float]:
@@ -265,6 +304,7 @@ class OpenRouterTranslationService:
         total_tokens = 0
         total_cost: Optional[float] = 0.0
         cost_known = True
+        fallback_count = 0
 
         for start in range(0, len(blocks), batch_size):
             batch = blocks[start : start + batch_size]
@@ -283,11 +323,11 @@ class OpenRouterTranslationService:
             for offset, (_cue_idx, timing, original_body) in enumerate(batch):
                 seq_idx = start + offset + 1
                 raw_translated = translated_map.get(str(seq_idx))
-                final_body = (
-                    raw_translated.strip()
-                    if isinstance(raw_translated, str) and raw_translated.strip()
-                    else original_body
-                )
+                if isinstance(raw_translated, str) and raw_translated.strip():
+                    final_body = raw_translated.strip()
+                else:
+                    final_body = original_body
+                    fallback_count += 1
                 translated_blocks.append((seq_idx, timing, final_body))
 
             total_prompt += batch_usage.prompt_tokens
@@ -297,6 +337,14 @@ class OpenRouterTranslationService:
                 cost_known = False
             elif total_cost is not None:
                 total_cost += batch_usage.cost_usd
+
+        if fallback_count > 0:
+            logger.warning(
+                "Translation via %s kept original text for %d/%d cues due to missing model keys.",
+                model_id,
+                fallback_count,
+                len(translated_blocks),
+            )
 
         return TranslationResult(
             translated_srt=build_srt_from_blocks(translated_blocks),
@@ -310,6 +358,7 @@ class OpenRouterTranslationService:
                 total_tokens=total_tokens,
                 cost_usd=total_cost if cost_known else None,
             ),
+            fallback_count=fallback_count,
         )
 
     def _translate_batch(
@@ -382,7 +431,7 @@ class OpenRouterTranslationService:
         try:
             parsed_resp = json.loads(raw_body)
             content = parsed_resp["choices"][0]["message"]["content"]
-            translated_obj = json.loads(_strip_json_fences(content))
+            translated_obj = _parse_json_object_response(content)
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             logger.warning("Unexpected OpenRouter response format for model %s: %s", model_id, exc)
             raise TranslationError(

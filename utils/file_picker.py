@@ -1,9 +1,12 @@
-"""Native Windows IFileOpenDialog file picker helper for selecting local MKV/SRT files."""
+"""Cross-platform native file picker helper for selecting local MKV/SRT files."""
 
 import ctypes
 from ctypes import wintypes
 import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import threading
 from typing import Optional
 
@@ -149,22 +152,98 @@ def _pick_via_ifileopendialog() -> Optional[str]:
             ole32.CoUninitialize()
 
 
-def pick_mkv_file() -> Optional[str]:
-    """Open a native Windows file dialog on the local machine and return the selected path."""
-    if os.name != "nt":
-        raise SubtitleAppError(
-            "Native Windows file picker is only available on Windows.",
-            status_code=500,
-            error_code="file_picker_unavailable",
-        )
+def _pick_via_macos() -> Optional[str]:
+    """Open macOS Finder file chooser via osascript."""
+    script = (
+        'POSIX path of (choose file with prompt "Select an MKV or SRT file" '
+        'of type {"mkv", "srt"})'
+    )
+    proc = subprocess.run(
+        ["osascript", "-e", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        stderr = (proc.stderr or "").lower()
+        if "user canceled" in stderr or "-128" in stderr:
+            return None
+        raise OSError(proc.stderr or "macOS file picker failed")
+    selected = proc.stdout.strip()
+    return selected or None
 
+
+def _pick_via_linux() -> Optional[str]:
+    """Open Linux file dialog via zenity, kdialog, or Tkinter if available."""
+    if shutil.which("zenity"):
+        proc = subprocess.run(
+            [
+                "zenity",
+                "--file-selection",
+                "--title=Select an MKV or SRT file",
+                "--file-filter=MKV & SRT files | *.mkv *.srt",
+                "--file-filter=All files | *",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.strip() or None
+        if proc.returncode == 1:
+            return None
+
+    if shutil.which("kdialog"):
+        proc = subprocess.run(
+            [
+                "kdialog",
+                "--getopenfilename",
+                str(Path.home()),
+                "*.mkv *.srt | MKV & SRT files",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.strip() or None
+        if proc.returncode == 1:
+            return None
+
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        root = tk.Tk()
+        root.withdraw()
+        selected = filedialog.askopenfilename(
+            title="Select an MKV or SRT file",
+            filetypes=[
+                ("MKV & SRT files", "*.mkv *.srt"),
+                ("Matroska Video", "*.mkv"),
+                ("SubRip Subtitles", "*.srt"),
+                ("All files", "*.*"),
+            ],
+        )
+        root.destroy()
+        return selected or None
+    except Exception as exc:
+        raise OSError("No desktop file picker available") from exc
+
+
+def pick_mkv_file() -> Optional[str]:
+    """Open a native file dialog on the local machine and return the selected path."""
     with _DIALOG_LOCK:
-        _enable_windows_dpi_awareness()
         try:
-            return _pick_via_ifileopendialog()
+            if os.name == "nt":
+                _enable_windows_dpi_awareness()
+                return _pick_via_ifileopendialog()
+            if sys.platform == "darwin":
+                return _pick_via_macos()
+            return _pick_via_linux()
         except OSError as exc:
             raise SubtitleAppError(
-                "Could not open the Windows file picker dialog.",
+                "Could not open the native file picker dialog on this system.",
                 status_code=500,
                 error_code="file_picker_unavailable",
             ) from exc

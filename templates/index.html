@@ -35,7 +35,7 @@
                     SubKit
                 </h1>
                 <p class="nav-bar__subtitle text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5">
-                    Extract MKV subtitle tracks or translate .srt subtitles into Sinhala.
+                    Extract MKV subtitle tracks or translate .srt subtitles with OpenRouter.
                 </p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -82,7 +82,7 @@
                                 </div>
                                 <div id="selected-file-path"
                                     class="text-xs text-[#6E6E73] dark:text-[#98989D] truncate">
-                                    Click Choose MKV or SRT File to pick from Windows Explorer
+                                    Click Choose MKV or SRT File to pick from your file explorer
                                 </div>
                             </div>
                         </div>
@@ -190,12 +190,12 @@
                     </button>
                 </div>
 
-                <!-- Mode 2: Translate (Sinhala Only · DeepSeek V4.1 Flash) -->
+                <!-- Mode 2: Translate (OpenRouter) -->
                 <div id="panel-translate" role="tabpanel" aria-labelledby="mode-translate-btn" class="space-y-3" hidden>
                     <div
                         class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E6E73] dark:text-[#98989D]">
-                        <p>
-                            Translates into <strong>Sinhala (.si.srt)</strong> · <strong>DeepSeek V4.1 Flash</strong>
+                        <p id="translate-summary-label">
+                            Translates into <strong id="translate-lang-label">Sinhala (.si.srt)</strong> · <strong id="translate-model-label">DeepSeek V4.1 Flash</strong>
                         </p>
                         <div id="api-key-status-row" class="inline-flex flex-wrap items-center gap-2 shrink-0" hidden>
                             <span id="nav-balance-pill"
@@ -218,6 +218,40 @@
                                 </button>
                             </span>
                         </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="space-y-1">
+                            <label for="target-language-select"
+                                class="block text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
+                                Target Language
+                            </label>
+                            <select id="target-language-select"
+                                class="select-field w-full min-h-[40px] px-3 rounded-[10px] text-[13px]">
+                                <option value="si">Sinhala (si)</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label for="model-select"
+                                class="block text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
+                                OpenRouter Model
+                            </label>
+                            <select id="model-select"
+                                class="select-field w-full min-h-[40px] px-3 rounded-[10px] text-[13px]">
+                                <option value="deepseek/deepseek-v4.1-flash">DeepSeek: V4.1 Flash</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="custom-model-row" class="space-y-1" hidden>
+                        <label for="custom-model-input"
+                            class="block text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
+                            Custom OpenRouter Model ID
+                        </label>
+                        <input id="custom-model-input" type="text"
+                            class="select-field w-full min-h-[40px] px-3 rounded-[10px] text-[13px]"
+                            placeholder="e.g. google/gemini-2.5-flash or meta-llama/llama-3.3-70b-instruct:free"
+                            autocomplete="off" spellcheck="false">
                     </div>
 
                     <div id="api-key-entry-row" class="space-y-1.5" hidden>
@@ -244,7 +278,7 @@
                                 Cancel
                             </button>
                         </div>
-                        <p class="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                        <p id="api-key-storage-note" class="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                             Encrypted with Windows DPAPI for your Windows account only. Never stored in code or
                             returned to the browser.
                         </p>

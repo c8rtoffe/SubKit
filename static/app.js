@@ -3,7 +3,8 @@
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg";
     const SUCCESS_DISMISS_MS = 5000;
-    const TRANSLATE_MODEL_ID = "deepseek/deepseek-v4.1-flash";
+    const CUSTOM_MODEL_OPTION = "__custom__";
+    let defaultModelId = "deepseek/deepseek-v4.1-flash";
 
     const navBalancePill = document.getElementById("nav-balance-pill");
     const navBalanceText = document.getElementById("nav-balance-text");
@@ -37,6 +38,13 @@
     const apiKeyEntryRow = document.getElementById("api-key-entry-row");
     const apiKeyInput = document.getElementById("api-key-input");
     const saveKeyBtn = document.getElementById("save-key-btn");
+    const apiKeyStorageNote = document.getElementById("api-key-storage-note");
+    const targetLanguageSelect = document.getElementById("target-language-select");
+    const modelSelect = document.getElementById("model-select");
+    const customModelRow = document.getElementById("custom-model-row");
+    const customModelInput = document.getElementById("custom-model-input");
+    const translateLangLabel = document.getElementById("translate-lang-label");
+    const translateModelLabel = document.getElementById("translate-model-label");
     const translateBtn = document.getElementById("translate-btn");
     const usageSummary = document.getElementById("usage-summary");
     const usageModelEl = document.getElementById("usage-model");
@@ -307,7 +315,7 @@
         } else {
             selectedFileName.textContent = "No file selected";
             selectedFileName.removeAttribute("title");
-            selectedFilePathEl.textContent = "Click Choose MKV or SRT File to pick from Windows Explorer";
+            selectedFilePathEl.textContent = "Click Choose MKV or SRT File to pick from your file explorer";
             selectedFilePathEl.removeAttribute("title");
             resetBtn.hidden = true;
             browseBtnLabel.textContent = "Choose MKV or SRT File...";
@@ -333,10 +341,45 @@
         return hasSupportedSelectedTrack();
     }
 
+    function getSelectedLanguage() {
+        return (targetLanguageSelect && targetLanguageSelect.value) || "si";
+    }
+
+    function getSelectedModelId() {
+        if (!modelSelect) {
+            return defaultModelId;
+        }
+        if (modelSelect.value === CUSTOM_MODEL_OPTION) {
+            return (customModelInput ? customModelInput.value.trim() : "") || defaultModelId;
+        }
+        return modelSelect.value || defaultModelId;
+    }
+
+    function updateTranslationSummaryLabels() {
+        if (translateLangLabel && targetLanguageSelect) {
+            const opt = targetLanguageSelect.options[targetLanguageSelect.selectedIndex];
+            const name = opt ? opt.textContent.split(" (")[0] : "Sinhala";
+            translateLangLabel.textContent = `${name} (.${getSelectedLanguage()}.srt)`;
+        }
+        if (translateModelLabel && modelSelect) {
+            if (modelSelect.value === CUSTOM_MODEL_OPTION) {
+                const customVal = customModelInput ? customModelInput.value.trim() : "";
+                translateModelLabel.textContent = customVal || "Custom Model";
+            } else {
+                const opt = modelSelect.options[modelSelect.selectedIndex];
+                translateModelLabel.textContent = opt ? opt.textContent : getSelectedModelId();
+            }
+        }
+    }
+
     function updateActionButtonsState() {
         const mkvTrackReady = selectedFileType === "mkv" && hasSupportedSelectedTrack();
+        const modelValid =
+            !modelSelect ||
+            modelSelect.value !== CUSTOM_MODEL_OPTION ||
+            Boolean(customModelInput && customModelInput.value.trim());
         extractBtn.disabled = isBusy || !mkvTrackReady;
-        translateBtn.disabled = isBusy || !apiKeyConfigured || !hasReadySubtitleSource();
+        translateBtn.disabled = isBusy || !apiKeyConfigured || !hasReadySubtitleSource() || !modelValid;
     }
 
     function setBusy(busy) {
@@ -350,6 +393,9 @@
         changeKeyBtn.disabled = busy;
         removeKeyBtn.disabled = busy;
         cancelKeyBtn.disabled = busy;
+        if (targetLanguageSelect) targetLanguageSelect.disabled = busy;
+        if (modelSelect) modelSelect.disabled = busy;
+        if (customModelInput) customModelInput.disabled = busy;
         updateActionButtonsState();
 
         const rows = tracksList.querySelectorAll(".track-row");
@@ -709,6 +755,41 @@
             apiKeyConfigured = Boolean(data.api_key_configured);
             apiKeySource = data.api_key_source || "none";
             isEditingKey = !apiKeyConfigured;
+            if (typeof data.default_model === "string" && data.default_model.trim()) {
+                defaultModelId = data.default_model.trim();
+            }
+            if (apiKeyStorageNote && data.storage_mode === "local_file") {
+                apiKeyStorageNote.textContent =
+                    "Stored locally with user-only (0600) permissions. Never stored in code or returned to the browser.";
+            }
+            if (targetLanguageSelect && Array.isArray(data.languages) && data.languages.length > 0) {
+                targetLanguageSelect.replaceChildren();
+                data.languages.forEach((lang) => {
+                    const opt = document.createElement("option");
+                    opt.value = lang.code;
+                    opt.textContent = `${lang.name} (${lang.code})`;
+                    targetLanguageSelect.appendChild(opt);
+                });
+            }
+            if (modelSelect) {
+                const models = Array.isArray(data.models) ? [...data.models] : [];
+                if (!models.some((m) => m.id === defaultModelId)) {
+                    models.unshift({ id: defaultModelId, label: defaultModelId });
+                }
+                modelSelect.replaceChildren();
+                models.forEach((m) => {
+                    const opt = document.createElement("option");
+                    opt.value = m.id;
+                    opt.textContent = m.label || m.id;
+                    modelSelect.appendChild(opt);
+                });
+                const customOpt = document.createElement("option");
+                customOpt.value = CUSTOM_MODEL_OPTION;
+                customOpt.textContent = "Custom OpenRouter model ID...";
+                modelSelect.appendChild(customOpt);
+                modelSelect.value = defaultModelId;
+            }
+            updateTranslationSummaryLabels();
             renderApiKeyState();
             refreshOpenRouterBalance();
         } catch (_err) {
@@ -742,8 +823,11 @@
             const data = await response.json();
             renderDirectSrtReady(data.file_name, data.cue_count);
             triggerSubtleHaptic(10);
+            const selectedOpt =
+                targetLanguageSelect && targetLanguageSelect.options[targetLanguageSelect.selectedIndex];
+            const langName = selectedOpt ? selectedOpt.textContent.split(" (")[0] : "Sinhala";
             showFeedback(
-                `Loaded "${data.file_name}" (${data.cue_count} cues). Ready to translate to Sinhala.`,
+                `Loaded "${data.file_name}" (${data.cue_count} cues). Ready to translate to ${langName}.`,
                 "success",
                 { autoDismiss: true }
             );
@@ -823,7 +907,7 @@
     }
 
     function showUsageSummary(headers) {
-        const modelUsed = headers.get("X-Translation-Model") || TRANSLATE_MODEL_ID;
+        const modelUsed = headers.get("X-Translation-Model") || getSelectedModelId();
         const promptTokens = Number(headers.get("X-Tokens-Prompt") || 0);
         const completionTokens = Number(headers.get("X-Tokens-Completion") || 0);
         const totalTokens = Number(headers.get("X-Tokens-Total") || 0);
@@ -846,6 +930,29 @@
     attachPointerPress(changeKeyBtn, () => changeKeyBtn.disabled);
     attachPointerPress(removeKeyBtn, () => removeKeyBtn.disabled);
     attachPointerPress(cancelKeyBtn, () => cancelKeyBtn.disabled);
+
+    if (targetLanguageSelect) {
+        targetLanguageSelect.addEventListener("change", () => {
+            updateTranslationSummaryLabels();
+        });
+    }
+
+    if (modelSelect) {
+        modelSelect.addEventListener("change", () => {
+            const isCustom = modelSelect.value === CUSTOM_MODEL_OPTION;
+            if (customModelRow) customModelRow.hidden = !isCustom;
+            if (isCustom && customModelInput) customModelInput.focus();
+            updateTranslationSummaryLabels();
+            updateActionButtonsState();
+        });
+    }
+
+    if (customModelInput) {
+        customModelInput.addEventListener("input", () => {
+            updateTranslationSummaryLabels();
+            updateActionButtonsState();
+        });
+    }
 
     cancelKeyBtn.addEventListener("click", () => {
         if (isBusy) {
@@ -930,6 +1037,41 @@
             apiKeyConfigured = Boolean(data.api_key_configured);
             apiKeySource = data.api_key_source || "none";
             isEditingKey = !apiKeyConfigured;
+            if (typeof data.default_model === "string" && data.default_model.trim()) {
+                defaultModelId = data.default_model.trim();
+            }
+            if (apiKeyStorageNote && data.storage_mode === "local_file") {
+                apiKeyStorageNote.textContent =
+                    "Stored locally with user-only (0600) permissions. Never stored in code or returned to the browser.";
+            }
+            if (targetLanguageSelect && Array.isArray(data.languages) && data.languages.length > 0) {
+                targetLanguageSelect.replaceChildren();
+                data.languages.forEach((lang) => {
+                    const opt = document.createElement("option");
+                    opt.value = lang.code;
+                    opt.textContent = `${lang.name} (${lang.code})`;
+                    targetLanguageSelect.appendChild(opt);
+                });
+            }
+            if (modelSelect) {
+                const models = Array.isArray(data.models) ? [...data.models] : [];
+                if (!models.some((m) => m.id === defaultModelId)) {
+                    models.unshift({ id: defaultModelId, label: defaultModelId });
+                }
+                modelSelect.replaceChildren();
+                models.forEach((m) => {
+                    const opt = document.createElement("option");
+                    opt.value = m.id;
+                    opt.textContent = m.label || m.id;
+                    modelSelect.appendChild(opt);
+                });
+                const customOpt = document.createElement("option");
+                customOpt.value = CUSTOM_MODEL_OPTION;
+                customOpt.textContent = "Custom OpenRouter model ID...";
+                modelSelect.appendChild(customOpt);
+                modelSelect.value = defaultModelId;
+            }
+            updateTranslationSummaryLabels();
             renderApiKeyState();
             refreshOpenRouterBalance();
             showFeedback("Saved OpenRouter API key removed.", "info", {
@@ -954,6 +1096,19 @@
         }
     });
 
+    async function loadFileFromPath(rawPath) {
+        const cleaned = (rawPath || "").trim().replace(/^["']|["']$/g, "").trim();
+        if (!cleaned) {
+            return;
+        }
+        updateSelectedFileUI(cleaned);
+        if (cleaned.toLowerCase().endsWith(".srt")) {
+            await performSrtInspect(cleaned);
+        } else {
+            await performScan(cleaned);
+        }
+    }
+
     resetBtn.addEventListener("click", () => {
         if (isBusy) {
             return;
@@ -970,7 +1125,7 @@
         }
 
         setBusy(true);
-        showFeedback("Choose an .mkv or .srt file in the Windows Explorer dialog...", "info", {
+        showFeedback("Choose an .mkv or .srt file in the file picker dialog...", "info", {
             showSpinner: true,
         });
 
@@ -987,12 +1142,7 @@
 
             const data = await response.json();
             if (data && data.file_path) {
-                updateSelectedFileUI(data.file_path);
-                if (data.file_path.toLowerCase().endsWith(".srt")) {
-                    await performSrtInspect(data.file_path);
-                } else {
-                    await performScan(data.file_path);
-                }
+                await loadFileFromPath(data.file_path);
             } else {
                 clearFeedback();
             }
@@ -1046,6 +1196,7 @@
             const entriesHeader = response.headers.get("X-Subtitle-Entries");
 
             triggerBlobDownload(blob, filename);
+            tracksSection.hidden = false;
             triggerSubtleHaptic(12);
             const entrySummary = entriesHeader ? ` (${entriesHeader} cues)` : "";
             showFeedback(`Saved "${filename}"${entrySummary}.`, "success", {
@@ -1068,13 +1219,14 @@
         }
 
         const isDirectSrt = selectedFileType === "srt";
-        const modelId = TRANSLATE_MODEL_ID;
+        const targetLang = getSelectedLanguage();
+        const modelId = getSelectedModelId();
         setBusy(true);
         tracksSection.hidden = true;
         usageSummary.hidden = true;
         showFeedback(
             isDirectSrt
-                ? `Translating SRT to Sinhala via ${modelId}. Please keep this tab open...`
+                ? `Translating SRT via ${modelId}. Please keep this tab open...`
                 : `Translating track #${selectedTrackNumber} via ${modelId}. Please keep this tab open...`,
             "info",
             { showSpinner: true }
@@ -1085,13 +1237,13 @@
             const requestBody = isDirectSrt
                 ? {
                     file_path: selectedFilePath,
-                    target_language: "si",
+                    target_language: targetLang,
                     model: modelId,
                 }
                 : {
                     file_path: selectedFilePath,
                     track_number: selectedTrackNumber,
-                    target_language: "si",
+                    target_language: targetLang,
                     model: modelId,
                 };
 
@@ -1117,22 +1269,32 @@
             );
             const entriesHeader = response.headers.get("X-Subtitle-Entries");
             const totalTokens = response.headers.get("X-Tokens-Total");
+            const fallbackCues = Number(response.headers.get("X-Translation-Fallback-Cues") || 0);
             const costDisplay = formatCostDisplay(
                 response.headers.get("X-Translation-Cost-USD")
             );
 
             triggerBlobDownload(blob, filename);
+            tracksSection.hidden = false;
             showUsageSummary(response.headers);
             refreshOpenRouterBalance();
             triggerSubtleHaptic(12);
 
             const cueText = entriesHeader ? `${entriesHeader} cues` : "done";
             const tokenText = totalTokens ? ` · ${Number(totalTokens).toLocaleString()} tokens` : "";
-            showFeedback(
-                `Translated & saved "${filename}" (${cueText}${tokenText} · Cost: ${costDisplay}).`,
-                "success",
-                { autoDismiss: false }
-            );
+            if (fallbackCues > 0) {
+                showFeedback(
+                    `Saved "${filename}" (${cueText}${tokenText} · Cost: ${costDisplay}). Note: ${fallbackCues} cue(s) kept original text because the model omitted those keys.`,
+                    "warning",
+                    { autoDismiss: false }
+                );
+            } else {
+                showFeedback(
+                    `Translated & saved "${filename}" (${cueText}${tokenText} · Cost: ${costDisplay}).`,
+                    "success",
+                    { autoDismiss: false }
+                );
+            }
         } catch (_err) {
             tracksSection.hidden = false;
             showFeedback(

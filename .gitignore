@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 logs/
+.env
+*.dpapi
+*.log
+.DS_Store
+Thumbs.db

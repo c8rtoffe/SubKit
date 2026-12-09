@@ -183,3 +183,30 @@ def test_extract_zero_usable_entries_raises_empty_subtitles_error(
     service = SubtitleService(app_config)
     with pytest.raises(EmptySubtitlesError):
         service.extract_track_as_srt(str(mkv), 1)
+
+
+def test_extract_strips_ass_vector_drawing_commands(
+    tmp_path: Path, app_config: AppConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ASS vector drawing spans ({\\p1}...{\\p0}) are removed instead of leaking coordinates."""
+    mkv = _make_dummy_mkv(tmp_path)
+    monkeypatch.setattr(
+        "services.subtitle_service.extract_subtitle_tracks",
+        lambda _path: [
+            {"type": 0x11, "track_number": 1, "codec_id": "S_TEXT/ASS", "language": "en", "name": "Signs"},
+        ],
+    )
+    monkeypatch.setattr(
+        "services.subtitle_service.extract_subtitles",
+        lambda _path, _track: [
+            (1000, "1,0,Default,,0,0,0,,{\\p1}m 0 0 l 100 0 100 100{\\p0}", 2500),
+            (3000, "2,0,Default,,0,0,0,,Spoken line", 5000),
+        ],
+    )
+
+    service = SubtitleService(app_config)
+    result = service.extract_track_as_srt(str(mkv), 1)
+
+    assert result.entry_count == 1
+    assert "m 0 0" not in result.srt_content
+    assert "Spoken line" in result.srt_content

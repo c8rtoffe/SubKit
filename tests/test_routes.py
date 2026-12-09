@@ -475,3 +475,23 @@ def test_translate_credits_route_returns_remaining_balance(
     )
     assert res_same_origin.status_code == 400
     assert res_same_origin.get_json()["code"] == "validation_error"
+
+
+def test_load_config_honors_documented_env_overrides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """config.load_config honors port, model, batch size, timeout, and max SRT bytes env vars."""
+    from config import load_config
+
+    monkeypatch.setenv("MKV_EXTRACTOR_PORT", "5055")
+    monkeypatch.setenv("DEFAULT_TRANSLATION_MODEL", "google/gemini-2.5-flash")
+    monkeypatch.setenv("DEFAULT_TRANSLATION_BATCH_SIZE", "25")
+    monkeypatch.setenv("DEFAULT_OPENROUTER_TIMEOUT_SECONDS", "120")
+    monkeypatch.setenv("MAX_SRT_FILE_BYTES", "2097152")
+
+    cfg = load_config()
+    assert cfg.port == 5055
+    assert cfg.default_translation_model == "google/gemini-2.5-flash"
+    assert cfg.translation_batch_size == 25
+    assert cfg.openrouter_timeout_seconds == 120
+    assert cfg.max_srt_file_bytes == 2097152

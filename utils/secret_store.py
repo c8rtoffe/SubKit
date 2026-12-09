@@ -1,4 +1,4 @@
-"""Secure Windows DPAPI-encrypted storage for the user's OpenRouter API key."""
+"""Secure local storage for the user's OpenRouter API key (Windows DPAPI or 0600 POSIX file)."""
 
 import ctypes
 from ctypes import wintypes
@@ -12,6 +12,7 @@ OPENROUTER_API_KEY_ENV: str = "OPENROUTER_API_KEY"
 MIN_API_KEY_LENGTH: int = 10
 MAX_API_KEY_LENGTH: int = 512
 KEY_FILE_NAME: str = "openrouter.key.dpapi"
+POSIX_KEY_FILE_NAME: str = "openrouter.key"
 
 
 class _DataBlob(ctypes.Structure):
@@ -24,10 +25,15 @@ class _DataBlob(ctypes.Structure):
 
 
 def get_secret_file_path() -> Path:
-    """Return the per-user AppData path for storing the encrypted API key."""
-    base = os.environ.get("LOCALAPPDATA", "").strip()
-    root = Path(base) if base else Path.home() / "AppData" / "Local"
-    return root / "SubKit" / KEY_FILE_NAME
+    """Return the per-user config path for storing the API key."""
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA", "").strip()
+        root = Path(base) if base else Path.home() / "AppData" / "Local"
+        return root / "SubKit" / KEY_FILE_NAME
+
+    xdg_home = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    root = Path(xdg_home) if xdg_home else Path.home() / ".config"
+    return root / "subkit" / POSIX_KEY_FILE_NAME
 
 
 def validate_api_key(raw_key: object) -> str:
@@ -100,16 +106,24 @@ def _dpapi_unprotect(ciphertext: bytes) -> bytes:
 
 
 def save_openrouter_api_key(raw_key: object) -> None:
-    """Validate and store the OpenRouter API key encrypted via Windows DPAPI."""
+    """Validate and store the OpenRouter API key securely for the current user."""
     cleaned = validate_api_key(raw_key)
-    encrypted = _dpapi_protect(cleaned.encode("utf-8"))
     target = get_secret_file_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(encrypted)
+    if os.name == "nt":
+        encrypted = _dpapi_protect(cleaned.encode("utf-8"))
+        target.write_bytes(encrypted)
+        return
+
+    target.write_text(cleaned, encoding="utf-8")
+    try:
+        os.chmod(target, 0o600)
+    except OSError:
+        pass
 
 
 def load_openrouter_api_key() -> Optional[str]:
-    """Load the API key from OPENROUTER_API_KEY env var or the DPAPI secret file."""
+    """Load the API key from OPENROUTER_API_KEY env var or local storage."""
     env_key = os.environ.get(OPENROUTER_API_KEY_ENV, "").strip()
     if env_key:
         return env_key
@@ -119,8 +133,11 @@ def load_openrouter_api_key() -> Optional[str]:
         return None
 
     try:
-        decrypted = _dpapi_unprotect(secret_file.read_bytes())
-        value = decrypted.decode("utf-8").strip()
+        if os.name == "nt":
+            decrypted = _dpapi_unprotect(secret_file.read_bytes())
+            value = decrypted.decode("utf-8").strip()
+        else:
+            value = secret_file.read_text(encoding="utf-8").strip()
         return value or None
     except (OSError, UnicodeDecodeError):
         return None

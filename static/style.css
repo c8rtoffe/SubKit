@@ -638,3 +638,73 @@ body {
         display: none;
     }
 }
+
+/* Offline Layout Fallbacks (when Tailwind Play CDN is unavailable) */
+.max-w-2xl {
+    max-width: 42rem;
+}
+
+.mx-auto {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.page {
+    padding: 1.5rem 1rem 3.5rem;
+}
+
+.nav-bar__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 1rem;
+    margin-top: 1rem;
+}
+
+.bento-card,
+.glass-card {
+    border-radius: 1rem;
+}
+
+.bento-card {
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1.5rem;
+}
+
+.space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1rem;
+}
+
+.space-y-3 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.75rem;
+}
+
+.space-y-2\.5 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.625rem;
+}
+
+.w-full {
+    width: 100%;
+}
+
+.min-h-\[44px\] {
+    min-height: 2.75rem;
+}
+
+.min-h-\[40px\] {
+    min-height: 2.5rem;
+}
+
+.truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

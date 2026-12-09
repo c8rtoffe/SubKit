@@ -1,20 +1,31 @@
 <img src="static/banner.jpg" alt="SubKit" width="100%" />
 
+<img src="static/banner.jpg" alt="SubKit" width="100%" />
+
 # SubKit
 
-Extract `.mkv` subtitle tracks and translate `.srt` files into Sinhala—local-first, zero-copy, and zero external binaries.
+Extract `.mkv` subtitle tracks and translate `.srt` files via OpenRouter—local-first, zero-copy, and zero external binaries.
 
-[Quick Start](#quick-start) · [Features](#features) · [Translation](#sinhala-ai-translation) · [Formats](#supported-formats) · [Security](#security) · [Details](#technical-details)
+[Quick Start](#quick-start) · [Features](#features) · [AI Translation](#ai-translation) · [Formats](#supported-formats) · [Security](#security) · [Details](#technical-details)
 
 ---
 
 ## Quick Start
 
-> **Requires:** Windows 10/11 and **Python 3.10+** on `PATH` ([python.org](https://www.python.org/downloads/)).
+> **Requires:** Windows 10/11, macOS, or Linux with **Python 3.10+** on `PATH` ([python.org](https://www.python.org/downloads/)).
 
+### Windows
 1. Clone or download this repository.
 2. Double-click **`run.bat`** — creates `.venv`, installs dependencies, shows the `Rich` terminal card, and opens `http://127.0.0.1:5000`.
-3. Pick an **`.mkv`** (extract or translate any text track) or **`.srt`** (translate directly to `.si.srt`).
+
+### macOS / Linux
+```bash
+chmod +x run.sh
+./run.sh
+```
+
+3. Pick an **`.mkv`** (extract or translate any text track) or **`.srt`** (translate directly).
+4. Extracted or translated `.srt` files download directly to your browser's Downloads folder.
 
 Press `Ctrl + C` or close the terminal window to stop.
 
@@ -24,18 +35,18 @@ Press `Ctrl + C` or close the terminal window to stop.
 
 - **Zero-Copy Disk Read** — Streams Matroska clusters directly via `py_subtitle_extractor`; multi-GB `.mkv` files are never copied or uploaded.
 - **No FFmpeg / MKVToolNix** — Pure Python extraction and `ASS`/`SSA` tag cleanup into clean UTF-8 `.srt`.
-- **Native Windows Explorer** — Handles spaces, long paths (`>248` chars), and Unicode filenames.
-- **Sinhala AI Translation** — Translates in 40-cue batches via OpenRouter (`deepseek/deepseek-v4.1-flash`) into natural **`.si.srt`**.
+- **Cross-Platform File Selection** — Uses Windows Explorer (`IFileOpenDialog`), macOS Finder, or Linux `zenity`/`kdialog`/`tkinter`; handles spaces, Windows long paths (`>248` chars), and Unicode filenames.
+- **AI Subtitle Translation** — Translates in 40-cue batches via OpenRouter (default `deepseek/deepseek-v4.1-flash`, or choose any OpenRouter model and target language such as Sinhala `.si.srt`).
 - **Live Telemetry** — Shows OpenRouter credit balance, token usage, and USD cost per file.
-- **Responsive UI** — Adaptive Apple-inspired light/dark glassmorphism for any Windows display or window size.
+- **Responsive UI** — Adaptive Apple-inspired light/dark glassmorphism for desktop and mobile displays.
 
 ---
 
-## Sinhala AI Translation
+## AI Translation
 
-1. Switch to **Translate (OpenRouter)** in the UI.
-2. Paste your OpenRouter API key (`sk-or-v1-...`) and click **Save Key**.
-3. Encrypted per-user with **Windows DPAPI** at `%LOCALAPPDATA%\SubKit\openrouter.key.dpapi` (or set `OPENROUTER_API_KEY`).
+1. Get an API key from [openrouter.ai/keys](https://openrouter.ai/keys).
+2. Switch to **Translate (OpenRouter)** in the UI, choose your target language and model (or enter any OpenRouter model ID), paste your key (`sk-or-v1-...`), and click **Save Key**.
+3. On Windows, keys are encrypted per-user with **Windows DPAPI** at `%LOCALAPPDATA%\SubKit\openrouter.key.dpapi`; on macOS/Linux, stored with `0600` permissions at `~/.config/subkit/openrouter.key` (or set `OPENROUTER_API_KEY`).
 
 ---
 
@@ -70,7 +81,7 @@ Press `Ctrl + C` or close the terminal window to stop.
 | `DEFAULT_TRANSLATION_MODEL` | `deepseek/deepseek-v4.1-flash` | Default OpenRouter model |
 | `DEFAULT_TRANSLATION_BATCH_SIZE` | `40` | Cues per translation request |
 | `DEFAULT_OPENROUTER_TIMEOUT_SECONDS` | `90` | API request timeout |
-| `MAX_SRT_FILE_BYTES` | `10 MB` | Max standalone `.srt` upload size |
+| `MAX_SRT_FILE_BYTES` | `10485760` (`10 MB`) | Max standalone `.srt` file size in bytes |
 
 </details>
 
@@ -82,16 +93,18 @@ SubKit/
 ├── app.py                        # Flask server, security guards, routes & logging
 ├── config.py                     # Immutable configuration & env overrides
 ├── run.bat                       # Windows one-click launcher
+├── run.sh                        # macOS / Linux launcher
+├── LICENSE                       # MIT License
 ├── requirements.txt              # Flask, py_subtitle_extractor, pytest, rich
 ├── services/
 │   ├── subtitle_service.py       # Matroska inspection, ASS cleanup & SRT extraction
 │   └── translation_service.py    # Batched OpenRouter translation & cost accounting
 ├── utils/
 │   ├── errors.py                 # Typed error hierarchy & HTTP status mapping
-│   ├── file_picker.py            # Native Windows Explorer file dialog (Tkinter)
+│   ├── file_picker.py            # Native OS file dialog (Windows COM / macOS / Linux)
 │   ├── filename_sanitizer.py     # Windows-safe filenames & RFC 5987 headers
 │   ├── path_validator.py         # Path normalization, long-path & lock handling
-│   ├── secret_store.py           # Windows DPAPI encryption for API keys
+│   ├── secret_store.py           # Windows DPAPI / 0600 POSIX storage for API keys
 │   └── terminal_ui.py            # Rich terminal startup card
 ├── templates/
 │   └── index.html                # Single-page responsive UI (light & dark mode)
@@ -100,7 +113,9 @@ SubKit/
 │   ├── style.css                 # Design tokens & offline fallback styles
 │   ├── tailwind-config.js        # Tailwind Play CDN theme
 │   ├── banner.jpg                # README hero banner
-│   └── favicon.svg               # SubKit icon
+│   └── favicon.svg               <img src="static/banner.jpg" alt="SubKit" width="100%" />
+
+# SubKit icon
 └── tests/                        # Unit & route test suite (pytest)
 ```
 
@@ -119,3 +134,9 @@ SubKit/
 - **Unfinalized MKVs:** Streaming-recorded MKVs without segment size may not parse completely.
 
 </details>
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
