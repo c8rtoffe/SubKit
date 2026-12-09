@@ -1,7 +1,6 @@
 """Cross-platform native file picker helper for selecting local MKV/SRT files."""
 
 import ctypes
-from ctypes import wintypes
 import os
 from pathlib import Path
 import shutil
@@ -21,37 +20,37 @@ _FOS_FILEMUSTEXIST = 0x00001000
 _SIGDN_FILESYSPATH = 0x80058000
 _HRESULT_CANCELLED = -2147023673  # 0x800704C7
 
+if os.name == "nt":
+    from ctypes import wintypes
 
-class _GUID(ctypes.Structure):
-    _fields_ = [
-        ("Data1", wintypes.DWORD),
-        ("Data2", wintypes.WORD),
-        ("Data3", wintypes.WORD),
-        ("Data4", ctypes.c_ubyte * 8),
-    ]
+    class _GUID(ctypes.Structure):
+        _fields_ = [
+            ("Data1", wintypes.DWORD),
+            ("Data2", wintypes.WORD),
+            ("Data3", wintypes.WORD),
+            ("Data4", ctypes.c_ubyte * 8),
+        ]
 
-    @classmethod
-    def from_string(cls, guid_str: str) -> "_GUID":
-        cleaned = guid_str.strip("{}")
-        parts = cleaned.split("-")
-        d4 = bytes.fromhex(parts[3] + parts[4])
-        return cls(
-            int(parts[0], 16),
-            int(parts[1], 16),
-            int(parts[2], 16),
-            (ctypes.c_ubyte * 8)(*d4),
-        )
+        @classmethod
+        def from_string(cls, guid_str: str) -> "_GUID":
+            cleaned = guid_str.strip("{}")
+            parts = cleaned.split("-")
+            d4 = bytes.fromhex(parts[3] + parts[4])
+            return cls(
+                int(parts[0], 16),
+                int(parts[1], 16),
+                int(parts[2], 16),
+                (ctypes.c_ubyte * 8)(*d4),
+            )
 
+    class _COMDLG_FILTERSPEC(ctypes.Structure):
+        _fields_ = [
+            ("pszName", wintypes.LPCWSTR),
+            ("pszSpec", wintypes.LPCWSTR),
+        ]
 
-class _COMDLG_FILTERSPEC(ctypes.Structure):
-    _fields_ = [
-        ("pszName", wintypes.LPCWSTR),
-        ("pszSpec", wintypes.LPCWSTR),
-    ]
-
-
-_CLSID_FILE_OPEN_DIALOG = _GUID.from_string("{DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7}")
-_IID_IFILE_OPEN_DIALOG = _GUID.from_string("{D57C7288-D4AD-4768-BE02-9D969532D960}")
+    _CLSID_FILE_OPEN_DIALOG = _GUID.from_string("{DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7}")
+    _IID_IFILE_OPEN_DIALOG = _GUID.from_string("{D57C7288-D4AD-4768-BE02-9D969532D960}")
 
 
 def _enable_windows_dpi_awareness() -> None:

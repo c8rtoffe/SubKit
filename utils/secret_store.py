@@ -1,7 +1,6 @@
 """Secure local storage for the user's OpenRouter API key (Windows DPAPI or 0600 POSIX file)."""
 
 import ctypes
-from ctypes import wintypes
 import os
 from pathlib import Path
 from typing import Optional
@@ -14,14 +13,16 @@ MAX_API_KEY_LENGTH: int = 512
 KEY_FILE_NAME: str = "openrouter.key.dpapi"
 POSIX_KEY_FILE_NAME: str = "openrouter.key"
 
+if os.name == "nt":
+    from ctypes import wintypes
 
-class _DataBlob(ctypes.Structure):
-    """Windows DATA_BLOB structure for CryptProtectData / CryptUnprotectData."""
+    class _DataBlob(ctypes.Structure):
+        """Windows DATA_BLOB structure for CryptProtectData / CryptUnprotectData."""
 
-    _fields_ = [
-        ("cbData", wintypes.DWORD),
-        ("pbData", ctypes.POINTER(ctypes.c_char)),
-    ]
+        _fields_ = [
+            ("cbData", wintypes.DWORD),
+            ("pbData", ctypes.POINTER(ctypes.c_char)),
+        ]
 
 
 def get_secret_file_path() -> Path:
