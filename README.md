@@ -1,7 +1,5 @@
 <img src="static/banner.jpg" alt="SubKit" width="100%" />
 
-<img src="static/banner.jpg" alt="SubKit" width="100%" />
-
 # SubKit
 
 Extract `.mkv` subtitle tracks and translate `.srt` files via OpenRouter—local-first, zero-copy, and zero external binaries.
