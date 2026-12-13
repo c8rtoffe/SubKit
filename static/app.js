@@ -1243,7 +1243,11 @@
         const characters =
             "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZඅඋඔකගතදනපමයවසහ";
         const glyphs = Array.from(characters);
-        const safeFontSize = 15;
+        function getFontSize() {
+            return window.innerWidth < 640 ? 10 : 12;
+        }
+
+        let safeFontSize = getFontSize();
         const safeDensity = 0.78;
         const safeSpeed = 0.85;
         const safeTrail = 0.91;
@@ -1308,7 +1312,10 @@
             const viewport = getViewportSize();
             const cssWidth = viewport.width;
             const cssHeight = viewport.height;
-            if (cssWidth === lastCssWidth && cssHeight === lastCssHeight && columns.length > 0) {
+            const nextFontSize = getFontSize();
+            const fontSizeChanged = nextFontSize !== safeFontSize;
+            safeFontSize = nextFontSize;
+            if (cssWidth === lastCssWidth && cssHeight === lastCssHeight && !fontSizeChanged && columns.length > 0) {
                 return;
             }
 
