@@ -204,20 +204,20 @@
                         </p>
                         <div id="api-key-status-row" class="inline-flex flex-wrap items-center gap-2 shrink-0" hidden>
                             <span id="nav-balance-pill"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.08] border border-white/[0.08] text-white text-xs font-semibold"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.08] border border-white/[0.10] text-white text-xs font-semibold leading-none whitespace-nowrap"
                                 hidden>
                                 <i data-lucide="wallet"
                                     class="w-3.5 h-3.5 text-[#0A84FF] shrink-0"></i>
                                 <span id="nav-balance-text">$0.0000</span>
                             </span>
                             <span
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#30D158]/18 text-[#30D158] text-xs font-semibold">
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#30D158]/18 border border-[#30D158]/30 text-[#30D158] text-xs font-semibold leading-none whitespace-nowrap">
                                 <i data-lucide="circle-check" class="w-3.5 h-3.5 shrink-0"></i>
                                 <span id="api-key-status-text">API key saved</span>
                             </span>
                             <span id="api-key-manage-btns" class="inline-flex items-center">
                                 <button id="change-key-btn" type="button"
-                                    class="btn btn--secondary px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
+                                    class="btn btn--secondary px-3 py-1.5 rounded-xl border border-[#0A84FF]/30 text-xs font-semibold leading-none whitespace-nowrap inline-flex items-center gap-1.5">
                                     <i data-lucide="square-pen" class="w-3.5 h-3.5 shrink-0"></i>
                                     <span>Change key</span>
                                 </button>
@@ -303,6 +303,8 @@
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.475.0/dist/umd/lucide.min.js" defer></script>
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+    <div id="custom-cursor-ring" class="custom-cursor custom-cursor--ring" aria-hidden="true"></div>
+    <div id="custom-cursor-dot" class="custom-cursor custom-cursor--dot" aria-hidden="true"></div>
 </body>
 
 </html>

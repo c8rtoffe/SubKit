@@ -1241,7 +1241,7 @@
         }
 
         const characters =
-            "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZඅආඉඊඋඌඑඔකගතදනපමයරලවසහ";
+            "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZඅඋඔකගතදනපමයවසහ";
         const glyphs = Array.from(characters);
         const safeFontSize = 15;
         const safeDensity = 0.78;
@@ -1295,11 +1295,19 @@
         let lastCssWidth = 0;
         let lastCssHeight = 0;
 
+        function getViewportSize() {
+            const bounds = root.getBoundingClientRect();
+            return {
+                width: Math.max(1, Math.round(window.innerWidth || bounds.width)),
+                height: Math.max(1, Math.round(window.innerHeight || bounds.height)),
+            };
+        }
+
         function resize() {
             root.style.setProperty("--matrix-background", palette.background);
-            const bounds = root.getBoundingClientRect();
-            const cssWidth = Math.max(1, Math.round(bounds.width));
-            const cssHeight = Math.max(1, Math.round(bounds.height));
+            const viewport = getViewportSize();
+            const cssWidth = viewport.width;
+            const cssHeight = viewport.height;
             if (cssWidth === lastCssWidth && cssHeight === lastCssHeight && columns.length > 0) {
                 return;
             }
@@ -1360,7 +1368,7 @@
         }
 
         function drawStatic() {
-            const bounds = root.getBoundingClientRect();
+            const bounds = getViewportSize();
             context.globalAlpha = 1;
             context.fillStyle = palette.background;
             context.fillRect(0, 0, bounds.width, bounds.height);
@@ -1393,7 +1401,7 @@
         }
 
         function drawRainTick(deltaSeconds) {
-            const bounds = root.getBoundingClientRect();
+            const bounds = getViewportSize();
             const rows = Math.ceil(bounds.height / safeFontSize);
             const pointerRadius = Math.max(84, safeFontSize * 7.5);
 
@@ -1507,10 +1515,10 @@
         const visibilityObserver =
             typeof window.IntersectionObserver !== "undefined"
                 ? new window.IntersectionObserver(([entry]) => {
-                      visible = Boolean(entry && entry.isIntersecting);
-                      if (visible) start();
-                      else stop();
-                  })
+                    visible = Boolean(entry && entry.isIntersecting);
+                    if (visible) start();
+                    else stop();
+                })
                 : null;
 
         resize();
@@ -1519,7 +1527,8 @@
         start();
 
         if (resizeObserver) resizeObserver.observe(root);
-        else window.addEventListener("resize", handleResize, { passive: true });
+        window.addEventListener("resize", handleResize, { passive: true });
+        document.addEventListener("fullscreenchange", handleResize);
         if (visibilityObserver) visibilityObserver.observe(root);
 
         window.addEventListener("pointermove", handlePointerMove, { passive: true });
@@ -1532,14 +1541,96 @@
             stop();
             if (resizeObserver) resizeObserver.disconnect();
             if (visibilityObserver) visibilityObserver.disconnect();
+            window.removeEventListener("resize", handleResize);
+            document.removeEventListener("fullscreenchange", handleResize);
             window.removeEventListener("pointermove", handlePointerMove);
             document.removeEventListener("pointerleave", handlePointerLeave);
         });
     }
 
+    function initCustomCursor() {
+        const ring = document.getElementById("custom-cursor-ring");
+        const dot = document.getElementById("custom-cursor-dot");
+        if (!ring || !dot || prefersReducedMotion()) {
+            return;
+        }
+        const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+        if (!finePointer.matches) {
+            return;
+        }
+
+        const interactiveSelector =
+            'a, button, [role="button"], [role="radio"], [role="tab"], input, select, textarea, label';
+
+        let targetX = -100;
+        let targetY = -100;
+        let ringX = -100;
+        let ringY = -100;
+        let visible = false;
+        let rafId = null;
+
+        document.body.classList.add("has-custom-cursor");
+
+        function updateLoop() {
+            ringX += (targetX - ringX) * 0.2;
+            ringY += (targetY - ringY) * 0.2;
+            ring.style.transform = `translate3d(${ringX}px, ${ringY}px, 0) translate(-50%, -50%)`;
+            if (visible) {
+                rafId = window.requestAnimationFrame(updateLoop);
+            } else {
+                rafId = null;
+            }
+        }
+
+        function onPointerMove(event) {
+            targetX = event.clientX;
+            targetY = event.clientY;
+            dot.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) translate(-50%, -50%)`;
+
+            if (!visible) {
+                visible = true;
+                ringX = targetX;
+                ringY = targetY;
+                ring.classList.add("is-visible");
+                dot.classList.add("is-visible");
+                if (rafId === null) {
+                    rafId = window.requestAnimationFrame(updateLoop);
+                }
+            }
+
+            const isInteractive = Boolean(
+                event.target && event.target.closest && event.target.closest(interactiveSelector)
+            );
+            ring.classList.toggle("is-hover", isInteractive);
+        }
+
+        function onPointerLeave() {
+            visible = false;
+            ring.classList.remove("is-visible", "is-hover", "is-down");
+            dot.classList.remove("is-visible", "is-down");
+        }
+
+        function onPointerDown() {
+            ring.classList.add("is-down");
+            dot.classList.add("is-down");
+        }
+
+        function onPointerUp() {
+            ring.classList.remove("is-down");
+            dot.classList.remove("is-down");
+        }
+
+        window.addEventListener("pointermove", onPointerMove, { passive: true });
+        document.addEventListener("pointerleave", onPointerLeave);
+        window.addEventListener("pointerdown", onPointerDown, { passive: true });
+        window.addEventListener("pointerup", onPointerUp, { passive: true });
+        window.addEventListener("blur", onPointerLeave);
+    }
+
     initLucideIcons();
     initSmoothScrollAndMotion();
     initMatrixRain();
+    initCustomCursor();
     updateSelectedFileUI("");
     setMode("original");
     loadTranslateConfig();

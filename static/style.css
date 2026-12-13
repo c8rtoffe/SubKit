@@ -9,9 +9,9 @@
         "Sinhala Sangam MN", "Iskoola Pota", "Noto Sans Sinhala", Helvetica, Arial, sans-serif;
 
     --color-bg: #1C1C1E;
-    --color-nav-bg: rgba(28, 28, 30, 0.76);
+    --color-nav-bg: #1C1C1E;
     --color-nav-solid: #1C1C1E;
-    --color-surface: rgba(28, 28, 30, 0.86);
+    --color-surface: #1C1C1E;
     --color-surface-solid: #1C1C1E;
     --color-surface-hover: rgba(10, 132, 255, 0.10);
     --color-surface-selected: rgba(10, 132, 255, 0.17);
@@ -64,7 +64,7 @@ html.lenis body {
 }
 
 html {
-    scrollbar-gutter: stable;
+    background-color: var(--color-bg);
 }
 
 body {
@@ -626,9 +626,12 @@ body {
 /* Matrix Rain Background (ported from MatrixRain component) */
 .matrix-bg {
     position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: 100vh;
     z-index: 0;
     overflow: hidden;
     pointer-events: none;
@@ -640,6 +643,74 @@ body {
     width: 100%;
     height: 100%;
     opacity: 0.38;
+}
+
+/* Custom Circular Cursor */
+.has-custom-cursor,
+.has-custom-cursor * {
+    cursor: none !important;
+}
+
+.custom-cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 9999;
+    border-radius: 9999px;
+    opacity: 0;
+    will-change: transform, opacity;
+    transition: opacity 150ms ease,
+        width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        height 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 180ms ease,
+        background-color 180ms ease;
+}
+
+.custom-cursor.is-visible {
+    opacity: 1;
+}
+
+.custom-cursor--ring {
+    width: 28px;
+    height: 28px;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.custom-cursor--ring.is-hover {
+    width: 42px;
+    height: 42px;
+    border-color: rgba(10, 132, 255, 0.85);
+    background-color: rgba(10, 132, 255, 0.12);
+}
+
+.custom-cursor--ring.is-down {
+    width: 24px;
+    height: 24px;
+}
+
+.custom-cursor--dot {
+    width: 5px;
+    height: 5px;
+    background-color: #FFFFFF;
+}
+
+.custom-cursor--dot.is-down {
+    width: 4px;
+    height: 4px;
+    background-color: #0A84FF;
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+    .has-custom-cursor,
+    .has-custom-cursor * {
+        cursor: auto !important;
+    }
+
+    .custom-cursor {
+        display: none !important;
+    }
 }
 
 /* Offline Layout Fallbacks (zero-specificity :where so Tailwind Play CDN always wins) */
