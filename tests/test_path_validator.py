@@ -1,6 +1,5 @@
 """Unit tests for Windows path normalization and MKV file validation."""
 
-import os
 from pathlib import Path
 import pytest
 

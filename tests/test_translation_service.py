@@ -102,13 +102,13 @@ def test_translate_batches_cues_accumulates_tokens_and_cost(
     result = service.translate_srt(
         srt_in,
         target_language="si",
-        model="openai/gpt-4o-mini",
+        model="deepseek/deepseek-v4.1-flash",
     )
 
     assert len(calls) == 2
     assert calls[0]["reasoning"] == {"enabled": False}
     assert result.cue_count == 2
-    assert result.model == "openai/gpt-4o-mini"
+    assert result.model == "deepseek/deepseek-v4.1-flash"
     assert result.target_language_code == "si"
     assert "1\n00:00:01,000 --> 00:00:03,000\nආයුබෝවන්\n\n" in result.translated_srt
     assert "2\n00:00:04,000 --> 00:00:06,000\nසුභ රාත්‍රියක්\n\n" in result.translated_srt
@@ -131,7 +131,7 @@ def test_translate_maps_http_errors_and_invalid_inputs(
         service.translate_srt(
             "1\n00:00:01,000 --> 00:00:02,000\nHi\n\n",
             target_language="si",
-            model="bad model\n",
+            model="openai/gpt-4o-mini",
         )
 
     def raise_401(_req: Any, timeout: int = 90) -> object:

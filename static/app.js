@@ -3,11 +3,12 @@
 (() => {
     const SVG_NS = "http://www.w3.org/2000/svg";
     const SUCCESS_DISMISS_MS = 5000;
-    const CUSTOM_MODEL_OPTION = "__custom__";
-    let defaultModelId = "deepseek/deepseek-v4.1-flash";
+    const TRANSLATE_MODEL_ID = "deepseek/deepseek-v4.1-flash";
 
     const navBalancePill = document.getElementById("nav-balance-pill");
     const navBalanceText = document.getElementById("nav-balance-text");
+    const selectedFileBox = document.getElementById("selected-file-box");
+    const selectedFileIcon = document.getElementById("selected-file-icon");
     const selectedFileName = document.getElementById("selected-file-name");
     const selectedFilePathEl = document.getElementById("selected-file-path");
     const resetBtn = document.getElementById("reset-btn");
@@ -39,12 +40,6 @@
     const apiKeyInput = document.getElementById("api-key-input");
     const saveKeyBtn = document.getElementById("save-key-btn");
     const apiKeyStorageNote = document.getElementById("api-key-storage-note");
-    const targetLanguageSelect = document.getElementById("target-language-select");
-    const modelSelect = document.getElementById("model-select");
-    const customModelRow = document.getElementById("custom-model-row");
-    const customModelInput = document.getElementById("custom-model-input");
-    const translateLangLabel = document.getElementById("translate-lang-label");
-    const translateModelLabel = document.getElementById("translate-model-label");
     const translateBtn = document.getElementById("translate-btn");
     const usageSummary = document.getElementById("usage-summary");
     const usageModelEl = document.getElementById("usage-model");
@@ -302,9 +297,41 @@
         return parts[parts.length - 1] || fullPath;
     }
 
+    function updateSelectedFileIcon(isLoaded) {
+        if (!selectedFileIcon) {
+            return;
+        }
+        selectedFileIcon.classList.toggle("selected-file-icon--loaded", isLoaded);
+        selectedFileIcon.classList.toggle("selected-file-icon--empty", !isLoaded);
+
+        const iconName = isLoaded ? "film" : "captions";
+        const iconTag = document.createElement("i");
+        iconTag.setAttribute("data-lucide", iconName);
+        iconTag.setAttribute("class", "w-5 h-5");
+        selectedFileIcon.replaceChildren(iconTag);
+        initLucideIcons();
+
+        if (!prefersReducedMotion() && typeof window.gsap !== "undefined") {
+            window.gsap.fromTo(
+                selectedFileIcon,
+                { opacity: 0, scale: 0.9 },
+                {
+                    opacity: 1,
+                    scale: 1,
+                    duration: 0.25,
+                    ease: "power2.out",
+                    clearProps: "transform,opacity",
+                }
+            );
+        }
+    }
+
     function updateSelectedFileUI(filePath) {
+        const hadFile = Boolean(selectedFilePath);
         selectedFilePath = filePath || "";
-        if (selectedFilePath) {
+        const hasFile = Boolean(selectedFilePath);
+
+        if (hasFile) {
             const name = extractDisplayName(selectedFilePath);
             selectedFileName.textContent = name;
             selectedFileName.title = name;
@@ -315,10 +342,14 @@
         } else {
             selectedFileName.textContent = "No file selected";
             selectedFileName.removeAttribute("title");
-            selectedFilePathEl.textContent = "Click Choose MKV or SRT File to pick from your file explorer";
+            selectedFilePathEl.textContent = "Click to choose an .mkv or .srt file";
             selectedFilePathEl.removeAttribute("title");
             resetBtn.hidden = true;
             browseBtnLabel.textContent = "Choose MKV or SRT File...";
+        }
+
+        if (hadFile !== hasFile) {
+            updateSelectedFileIcon(hasFile);
         }
     }
 
@@ -341,45 +372,10 @@
         return hasSupportedSelectedTrack();
     }
 
-    function getSelectedLanguage() {
-        return (targetLanguageSelect && targetLanguageSelect.value) || "si";
-    }
-
-    function getSelectedModelId() {
-        if (!modelSelect) {
-            return defaultModelId;
-        }
-        if (modelSelect.value === CUSTOM_MODEL_OPTION) {
-            return (customModelInput ? customModelInput.value.trim() : "") || defaultModelId;
-        }
-        return modelSelect.value || defaultModelId;
-    }
-
-    function updateTranslationSummaryLabels() {
-        if (translateLangLabel && targetLanguageSelect) {
-            const opt = targetLanguageSelect.options[targetLanguageSelect.selectedIndex];
-            const name = opt ? opt.textContent.split(" (")[0] : "Sinhala";
-            translateLangLabel.textContent = `${name} (.${getSelectedLanguage()}.srt)`;
-        }
-        if (translateModelLabel && modelSelect) {
-            if (modelSelect.value === CUSTOM_MODEL_OPTION) {
-                const customVal = customModelInput ? customModelInput.value.trim() : "";
-                translateModelLabel.textContent = customVal || "Custom Model";
-            } else {
-                const opt = modelSelect.options[modelSelect.selectedIndex];
-                translateModelLabel.textContent = opt ? opt.textContent : getSelectedModelId();
-            }
-        }
-    }
-
     function updateActionButtonsState() {
         const mkvTrackReady = selectedFileType === "mkv" && hasSupportedSelectedTrack();
-        const modelValid =
-            !modelSelect ||
-            modelSelect.value !== CUSTOM_MODEL_OPTION ||
-            Boolean(customModelInput && customModelInput.value.trim());
         extractBtn.disabled = isBusy || !mkvTrackReady;
-        translateBtn.disabled = isBusy || !apiKeyConfigured || !hasReadySubtitleSource() || !modelValid;
+        translateBtn.disabled = isBusy || !apiKeyConfigured || !hasReadySubtitleSource();
     }
 
     function setBusy(busy) {
@@ -393,9 +389,6 @@
         changeKeyBtn.disabled = busy;
         removeKeyBtn.disabled = busy;
         cancelKeyBtn.disabled = busy;
-        if (targetLanguageSelect) targetLanguageSelect.disabled = busy;
-        if (modelSelect) modelSelect.disabled = busy;
-        if (customModelInput) customModelInput.disabled = busy;
         updateActionButtonsState();
 
         const rows = tracksList.querySelectorAll(".track-row");
@@ -755,41 +748,10 @@
             apiKeyConfigured = Boolean(data.api_key_configured);
             apiKeySource = data.api_key_source || "none";
             isEditingKey = !apiKeyConfigured;
-            if (typeof data.default_model === "string" && data.default_model.trim()) {
-                defaultModelId = data.default_model.trim();
-            }
             if (apiKeyStorageNote && data.storage_mode === "local_file") {
                 apiKeyStorageNote.textContent =
                     "Stored locally with user-only (0600) permissions. Never stored in code or returned to the browser.";
             }
-            if (targetLanguageSelect && Array.isArray(data.languages) && data.languages.length > 0) {
-                targetLanguageSelect.replaceChildren();
-                data.languages.forEach((lang) => {
-                    const opt = document.createElement("option");
-                    opt.value = lang.code;
-                    opt.textContent = `${lang.name} (${lang.code})`;
-                    targetLanguageSelect.appendChild(opt);
-                });
-            }
-            if (modelSelect) {
-                const models = Array.isArray(data.models) ? [...data.models] : [];
-                if (!models.some((m) => m.id === defaultModelId)) {
-                    models.unshift({ id: defaultModelId, label: defaultModelId });
-                }
-                modelSelect.replaceChildren();
-                models.forEach((m) => {
-                    const opt = document.createElement("option");
-                    opt.value = m.id;
-                    opt.textContent = m.label || m.id;
-                    modelSelect.appendChild(opt);
-                });
-                const customOpt = document.createElement("option");
-                customOpt.value = CUSTOM_MODEL_OPTION;
-                customOpt.textContent = "Custom OpenRouter model ID...";
-                modelSelect.appendChild(customOpt);
-                modelSelect.value = defaultModelId;
-            }
-            updateTranslationSummaryLabels();
             renderApiKeyState();
             refreshOpenRouterBalance();
         } catch (_err) {
@@ -823,11 +785,8 @@
             const data = await response.json();
             renderDirectSrtReady(data.file_name, data.cue_count);
             triggerSubtleHaptic(10);
-            const selectedOpt =
-                targetLanguageSelect && targetLanguageSelect.options[targetLanguageSelect.selectedIndex];
-            const langName = selectedOpt ? selectedOpt.textContent.split(" (")[0] : "Sinhala";
             showFeedback(
-                `Loaded "${data.file_name}" (${data.cue_count} cues). Ready to translate to ${langName}.`,
+                `Loaded "${data.file_name}" (${data.cue_count} cues). Ready to translate to Sinhala.`,
                 "success",
                 { autoDismiss: true }
             );
@@ -907,7 +866,7 @@
     }
 
     function showUsageSummary(headers) {
-        const modelUsed = headers.get("X-Translation-Model") || getSelectedModelId();
+        const modelUsed = headers.get("X-Translation-Model") || TRANSLATE_MODEL_ID;
         const promptTokens = Number(headers.get("X-Tokens-Prompt") || 0);
         const completionTokens = Number(headers.get("X-Tokens-Completion") || 0);
         const totalTokens = Number(headers.get("X-Tokens-Total") || 0);
@@ -930,29 +889,6 @@
     attachPointerPress(changeKeyBtn, () => changeKeyBtn.disabled);
     attachPointerPress(removeKeyBtn, () => removeKeyBtn.disabled);
     attachPointerPress(cancelKeyBtn, () => cancelKeyBtn.disabled);
-
-    if (targetLanguageSelect) {
-        targetLanguageSelect.addEventListener("change", () => {
-            updateTranslationSummaryLabels();
-        });
-    }
-
-    if (modelSelect) {
-        modelSelect.addEventListener("change", () => {
-            const isCustom = modelSelect.value === CUSTOM_MODEL_OPTION;
-            if (customModelRow) customModelRow.hidden = !isCustom;
-            if (isCustom && customModelInput) customModelInput.focus();
-            updateTranslationSummaryLabels();
-            updateActionButtonsState();
-        });
-    }
-
-    if (customModelInput) {
-        customModelInput.addEventListener("input", () => {
-            updateTranslationSummaryLabels();
-            updateActionButtonsState();
-        });
-    }
 
     cancelKeyBtn.addEventListener("click", () => {
         if (isBusy) {
@@ -1037,41 +973,10 @@
             apiKeyConfigured = Boolean(data.api_key_configured);
             apiKeySource = data.api_key_source || "none";
             isEditingKey = !apiKeyConfigured;
-            if (typeof data.default_model === "string" && data.default_model.trim()) {
-                defaultModelId = data.default_model.trim();
-            }
             if (apiKeyStorageNote && data.storage_mode === "local_file") {
                 apiKeyStorageNote.textContent =
                     "Stored locally with user-only (0600) permissions. Never stored in code or returned to the browser.";
             }
-            if (targetLanguageSelect && Array.isArray(data.languages) && data.languages.length > 0) {
-                targetLanguageSelect.replaceChildren();
-                data.languages.forEach((lang) => {
-                    const opt = document.createElement("option");
-                    opt.value = lang.code;
-                    opt.textContent = `${lang.name} (${lang.code})`;
-                    targetLanguageSelect.appendChild(opt);
-                });
-            }
-            if (modelSelect) {
-                const models = Array.isArray(data.models) ? [...data.models] : [];
-                if (!models.some((m) => m.id === defaultModelId)) {
-                    models.unshift({ id: defaultModelId, label: defaultModelId });
-                }
-                modelSelect.replaceChildren();
-                models.forEach((m) => {
-                    const opt = document.createElement("option");
-                    opt.value = m.id;
-                    opt.textContent = m.label || m.id;
-                    modelSelect.appendChild(opt);
-                });
-                const customOpt = document.createElement("option");
-                customOpt.value = CUSTOM_MODEL_OPTION;
-                customOpt.textContent = "Custom OpenRouter model ID...";
-                modelSelect.appendChild(customOpt);
-                modelSelect.value = defaultModelId;
-            }
-            updateTranslationSummaryLabels();
             renderApiKeyState();
             refreshOpenRouterBalance();
             showFeedback("Saved OpenRouter API key removed.", "info", {
@@ -1109,7 +1014,8 @@
         }
     }
 
-    resetBtn.addEventListener("click", () => {
+    resetBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
         if (isBusy) {
             return;
         }
@@ -1118,6 +1024,24 @@
         clearFeedback();
         browseBtn.focus();
     });
+
+    if (selectedFileBox) {
+        attachPointerPress(selectedFileBox, () => isBusy);
+        selectedFileBox.addEventListener("click", (event) => {
+            if (isBusy || resetBtn.contains(event.target)) {
+                return;
+            }
+            browseBtn.click();
+        });
+        selectedFileBox.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                if (!isBusy) {
+                    browseBtn.click();
+                }
+            }
+        });
+    }
 
     browseBtn.addEventListener("click", async () => {
         if (isBusy) {
@@ -1219,14 +1143,13 @@
         }
 
         const isDirectSrt = selectedFileType === "srt";
-        const targetLang = getSelectedLanguage();
-        const modelId = getSelectedModelId();
+        const modelId = TRANSLATE_MODEL_ID;
         setBusy(true);
         tracksSection.hidden = true;
         usageSummary.hidden = true;
         showFeedback(
             isDirectSrt
-                ? `Translating SRT via ${modelId}. Please keep this tab open...`
+                ? `Translating SRT to Sinhala via ${modelId}. Please keep this tab open...`
                 : `Translating track #${selectedTrackNumber} via ${modelId}. Please keep this tab open...`,
             "info",
             { showSpinner: true }
@@ -1237,13 +1160,13 @@
             const requestBody = isDirectSrt
                 ? {
                     file_path: selectedFilePath,
-                    target_language: targetLang,
+                    target_language: "si",
                     model: modelId,
                 }
                 : {
                     file_path: selectedFilePath,
                     track_number: selectedTrackNumber,
-                    target_language: targetLang,
+                    target_language: "si",
                     model: modelId,
                 };
 
@@ -1307,127 +1230,310 @@
     });
 
     function initMatrixRain() {
-        const canvas = document.getElementById("matrix-bg");
-        if (!canvas || prefersReducedMotion()) {
+        const root = document.getElementById("matrix-bg");
+        const canvas = document.getElementById("matrix-bg-canvas");
+        if (!root || !canvas) {
             return;
         }
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
+        const context = canvas.getContext("2d", { alpha: false });
+        if (!context) {
             return;
         }
 
-        const sinhalaChars = [
-            "අ", "ආ", "ඉ", "උ", "එ", "ඔ", "ක", "ග", "ත",
-            "ද", "න", "ප", "ම", "ය", "ර", "ල", "ව", "ස", "හ",
-        ];
-        const englishChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-        const timecodeChars = "0123456789:,-".split("");
+        const characters =
+            "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZඅආඉඊඋඌඑඔකගතදනපමයරලවසහ";
+        const glyphs = Array.from(characters);
+        const safeFontSize = 15;
+        const safeDensity = 0.78;
+        const safeSpeed = 0.85;
+        const safeTrail = 0.91;
+        const glow = 5;
+        const pointerResponse = true;
 
-        const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
-        const fontSize = 15;
-        const columnWidth = 22;
-        const frameIntervalMs = 55;
+        const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-        let width = 0;
-        let height = 0;
-        let columns = 0;
-        let drops = [];
-        let lastFrameTime = 0;
-        let rafId = null;
+        const palette = {
+            background: "#1C1C1E",
+            color: "#3A3A3C",
+            highlight: "#636366",
+        };
 
-        function pickChar() {
-            const roll = Math.random();
-            if (roll < 0.55) {
-                return englishChars[Math.floor(Math.random() * englishChars.length)];
-            }
-            if (roll < 0.80) {
-                return sinhalaChars[Math.floor(Math.random() * sinhalaChars.length)];
-            }
-            return timecodeChars[Math.floor(Math.random() * timecodeChars.length)];
+        function clamp(value, minimum, maximum) {
+            return Math.min(Math.max(value, minimum), maximum);
         }
 
-        function resizeCanvas() {
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            width = window.innerWidth;
-            height = window.innerHeight;
-            canvas.width = Math.floor(width * dpr);
-            canvas.height = Math.floor(height * dpr);
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-            columns = Math.ceil(width / columnWidth);
-            const nextDrops = new Array(columns);
-            for (let i = 0; i < columns; i++) {
-                nextDrops[i] = i < drops.length
-                    ? drops[i]
-                    : Math.floor(Math.random() * -(height / fontSize));
-            }
-            drops = nextDrops;
-
-            ctx.fillStyle = darkQuery.matches ? "#1C1C1E" : "#F5F5F7";
-            ctx.fillRect(0, 0, width, height);
+        function randomFrom(seed) {
+            const value = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+            return value - Math.floor(value);
         }
 
-        function drawFrame(now) {
-            rafId = window.requestAnimationFrame(drawFrame);
-            if (document.hidden || now - lastFrameTime < frameIntervalMs) {
+        function createColumn(index) {
+            const seed = index * 47.17 + 11.3;
+            const entryPhase = randomFrom(seed + 2.4);
+            return {
+                head: 1.5 - entryPhase * 10.5,
+                seed,
+                velocity: 9 + randomFrom(seed + 5.7) * 11,
+            };
+        }
+
+        function characterAt(seed) {
+            const index = Math.floor(randomFrom(seed) * glyphs.length);
+            return glyphs[index] ?? glyphs[0] ?? "0";
+        }
+
+        const pointer = { active: false, x: 0, y: 0 };
+        let columns = [];
+        let columnWidth = safeFontSize / safeDensity;
+        let frame;
+        let lastTime = performance.now();
+        let elapsed = 0;
+        let frameAccumulator = 0;
+        let visible = true;
+        let reduceMotion = motionPreference.matches;
+
+        let lastCssWidth = 0;
+        let lastCssHeight = 0;
+
+        function resize() {
+            root.style.setProperty("--matrix-background", palette.background);
+            const bounds = root.getBoundingClientRect();
+            const cssWidth = Math.max(1, Math.round(bounds.width));
+            const cssHeight = Math.max(1, Math.round(bounds.height));
+            if (cssWidth === lastCssWidth && cssHeight === lastCssHeight && columns.length > 0) {
                 return;
             }
-            lastFrameTime = now;
 
-            const isDark = darkQuery.matches;
-            ctx.fillStyle = isDark
-                ? "rgba(28, 28, 30, 0.14)"
-                : "rgba(245, 245, 247, 0.16)";
-            ctx.fillRect(0, 0, width, height);
+            const ratio = Math.min(window.devicePixelRatio || 1, 2);
+            const width = Math.max(1, Math.round(cssWidth * ratio));
+            const height = Math.max(1, Math.round(cssHeight * ratio));
 
-            ctx.font = `500 ${fontSize}px "Sinhala Sangam MN", "Noto Sans Sinhala", "Inter", monospace`;
-            ctx.textAlign = "center";
+            let snapshot = null;
+            if (columns.length > 0 && canvas.width > 0 && canvas.height > 0) {
+                snapshot = document.createElement("canvas");
+                snapshot.width = canvas.width;
+                snapshot.height = canvas.height;
+                const snapCtx = snapshot.getContext("2d");
+                if (snapCtx) {
+                    snapCtx.drawImage(canvas, 0, 0);
+                }
+            }
 
-            const darkTrailPalette = [
-                "rgba(10, 132, 255, 0.45)",   // Apple Blue (#0A84FF)
-                "rgba(92, 174, 255, 0.36)",   // Apple Light Blue (#5CAEFF)
-                "rgba(152, 152, 157, 0.30)",  // Apple Gray (#98989D)
-            ];
-            const lightTrailPalette = [
-                "rgba(0, 122, 255, 0.32)",    // Apple Blue (#007AFF)
-                "rgba(0, 98, 204, 0.26)",     // Apple Deep Blue (#0062CC)
-                "rgba(110, 110, 115, 0.22)",  // Apple Gray (#6E6E73)
-            ];
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+            }
 
-            const centerHalfWidth = 336; // max-w-2xl (672px) / 2
-            const centerLeft = width * 0.5 - centerHalfWidth;
-            const centerRight = width * 0.5 + centerHalfWidth;
+            context.setTransform(ratio, 0, 0, ratio, 0, 0);
+            columnWidth = safeFontSize / safeDensity;
+            const count = Math.ceil(cssWidth / columnWidth) + 1;
 
-            for (let i = 0; i < columns; i++) {
-                const y = drops[i] * fontSize;
-                const x = i * columnWidth + columnWidth * 0.5;
-                if (y > 0 && (x < centerLeft || x > centerRight)) {
-                    const char = pickChar();
-                    ctx.fillStyle = isDark
-                        ? darkTrailPalette[i % darkTrailPalette.length]
-                        : lightTrailPalette[i % lightTrailPalette.length];
-                    ctx.fillText(char, x, y);
+            if (columns.length === 0) {
+                columns = Array.from({ length: count }, (_, index) => createColumn(index));
+            } else if (count > columns.length) {
+                for (let index = columns.length; index < count; index += 1) {
+                    columns.push(createColumn(index));
+                }
+            } else if (count < columns.length) {
+                columns.length = count;
+            }
+
+            context.globalAlpha = 1;
+            context.fillStyle = palette.background;
+            context.fillRect(0, 0, cssWidth, cssHeight);
+            if (snapshot) {
+                context.drawImage(
+                    snapshot,
+                    0,
+                    0,
+                    snapshot.width,
+                    snapshot.height,
+                    0,
+                    0,
+                    snapshot.width / ratio,
+                    snapshot.height / ratio
+                );
+            }
+
+            lastCssWidth = cssWidth;
+            lastCssHeight = cssHeight;
+        }
+
+        function drawStatic() {
+            const bounds = root.getBoundingClientRect();
+            context.globalAlpha = 1;
+            context.fillStyle = palette.background;
+            context.fillRect(0, 0, bounds.width, bounds.height);
+            context.font = `500 ${safeFontSize}px "Sinhala Sangam MN", "Noto Sans Sinhala", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+            context.textAlign = "center";
+            context.textBaseline = "middle";
+
+            for (let columnIndex = 0; columnIndex < columns.length; columnIndex += 1) {
+                const column = columns[columnIndex];
+                if (!column) continue;
+                const x = columnIndex * columnWidth + columnWidth * 0.5;
+                const staticLength = 10 + Math.floor(randomFrom(column.seed + 8) * 16);
+
+                for (let offset = 0; offset < staticLength; offset += 1) {
+                    const row = Math.floor(column.head) - offset;
+                    const y = row * safeFontSize;
+                    if (y < -safeFontSize || y > bounds.height + safeFontSize) continue;
+                    const progress = offset / Math.max(staticLength - 1, 1);
+                    const glyph = characterAt(column.seed + row * 2.73);
+                    context.globalAlpha = Math.pow(1 - progress, 2.2);
+                    context.fillStyle = offset === 0 ? palette.highlight : palette.color;
+                    context.shadowColor = palette.color;
+                    context.shadowBlur = clamp(glow, 0, 18) * (1 - progress);
+                    context.fillText(glyph, x, y);
+                }
+            }
+
+            context.globalAlpha = 1;
+            context.shadowBlur = 0;
+        }
+
+        function drawRainTick(deltaSeconds) {
+            const bounds = root.getBoundingClientRect();
+            const rows = Math.ceil(bounds.height / safeFontSize);
+            const pointerRadius = Math.max(84, safeFontSize * 7.5);
+
+            context.globalAlpha = (1 - safeTrail) * 0.5;
+            context.fillStyle = palette.background;
+            context.fillRect(0, 0, bounds.width, bounds.height);
+            context.font = `500 ${safeFontSize}px "Sinhala Sangam MN", "Noto Sans Sinhala", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+            context.textAlign = "center";
+            context.textBaseline = "middle";
+
+            for (let columnIndex = 0; columnIndex < columns.length; columnIndex += 1) {
+                const column = columns[columnIndex];
+                if (!column) continue;
+
+                column.head += column.velocity * safeSpeed * deltaSeconds;
+                if (column.head > rows + 4) {
+                    const reset = createColumn(columnIndex + Math.floor(elapsed * 0.01));
+                    column.head = -4 - randomFrom(reset.seed + 9) * rows * 0.5;
+                    column.seed = reset.seed;
+                    column.velocity = reset.velocity;
                 }
 
-                if (y > height && Math.random() > 0.965) {
-                    drops[i] = Math.floor(Math.random() * -12);
-                } else {
-                    drops[i] += 1;
-                }
+                const x = columnIndex * columnWidth + columnWidth * 0.5;
+                const y = Math.floor(column.head) * safeFontSize;
+                const dx = x - pointer.x;
+                const dy = y - pointer.y;
+                const distance = Math.hypot(dx, dy);
+                const influence =
+                    pointerResponse && pointer.active
+                        ? Math.max(0, 1 - distance / pointerRadius)
+                        : 0;
+                const displacement = distance > 0 ? (dx / distance) * influence * 7 : 0;
+                const glyph = characterAt(
+                    column.seed + Math.floor(column.head) * 2.73 + elapsed * 0.0041
+                );
+
+                context.globalAlpha = 0.82 + influence * 0.18;
+                context.fillStyle = palette.color;
+                context.shadowColor = palette.color;
+                context.shadowBlur = clamp(glow, 0, 18) * (0.7 + influence * 0.5);
+                context.fillText(glyph, x + displacement, y);
+                context.globalAlpha = 0.62 + influence * 0.38;
+                context.fillStyle = palette.highlight;
+                context.shadowBlur = clamp(glow, 0, 18) * 0.45;
+                context.fillText(glyph, x + displacement, y);
+            }
+
+            context.globalAlpha = 1;
+            context.shadowBlur = 0;
+        }
+
+        function tick(time) {
+            const deltaSeconds = Math.min((time - lastTime) / 1000, 0.05);
+            lastTime = time;
+            elapsed += deltaSeconds * 1000;
+            frameAccumulator += deltaSeconds;
+            if (frameAccumulator >= 0.05) {
+                drawRainTick(frameAccumulator);
+                frameAccumulator = 0;
+            }
+            frame =
+                visible && !reduceMotion
+                    ? window.requestAnimationFrame(tick)
+                    : undefined;
+        }
+
+        function start() {
+            if (frame !== undefined || !visible || reduceMotion) return;
+            lastTime = performance.now();
+            frame = window.requestAnimationFrame(tick);
+        }
+
+        function stop() {
+            if (frame === undefined) return;
+            window.cancelAnimationFrame(frame);
+            frame = undefined;
+        }
+
+        function handlePointerMove(event) {
+            const bounds = root.getBoundingClientRect();
+            pointer.active = true;
+            pointer.x = event.clientX - bounds.left;
+            pointer.y = event.clientY - bounds.top;
+        }
+
+        function handlePointerLeave() {
+            pointer.active = false;
+        }
+
+        function handleMotionPreference() {
+            reduceMotion = motionPreference.matches;
+            if (reduceMotion) {
+                stop();
+                drawStatic();
+            } else {
+                start();
             }
         }
 
-        resizeCanvas();
-        window.addEventListener("resize", resizeCanvas, { passive: true });
-        if (typeof darkQuery.addEventListener === "function") {
-            darkQuery.addEventListener("change", resizeCanvas);
+        function handleResize() {
+            resize();
+            if (reduceMotion) drawStatic();
+            else drawRainTick(0);
         }
-        rafId = window.requestAnimationFrame(drawFrame);
+
+        const resizeObserver =
+            typeof window.ResizeObserver !== "undefined"
+                ? new window.ResizeObserver(handleResize)
+                : null;
+
+        const visibilityObserver =
+            typeof window.IntersectionObserver !== "undefined"
+                ? new window.IntersectionObserver(([entry]) => {
+                      visible = Boolean(entry && entry.isIntersecting);
+                      if (visible) start();
+                      else stop();
+                  })
+                : null;
+
+        resize();
+        if (reduceMotion) drawStatic();
+        else drawRainTick(0);
+        start();
+
+        if (resizeObserver) resizeObserver.observe(root);
+        else window.addEventListener("resize", handleResize, { passive: true });
+        if (visibilityObserver) visibilityObserver.observe(root);
+
+        window.addEventListener("pointermove", handlePointerMove, { passive: true });
+        document.addEventListener("pointerleave", handlePointerLeave);
+        if (typeof motionPreference.addEventListener === "function") {
+            motionPreference.addEventListener("change", handleMotionPreference);
+        }
 
         window.addEventListener("beforeunload", () => {
-            if (rafId !== null) {
-                window.cancelAnimationFrame(rafId);
-            }
+            stop();
+            if (resizeObserver) resizeObserver.disconnect();
+            if (visibilityObserver) visibilityObserver.disconnect();
+            window.removeEventListener("pointermove", handlePointerMove);
+            document.removeEventListener("pointerleave", handlePointerLeave);
         });
     }
 

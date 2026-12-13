@@ -2,7 +2,7 @@
 
 if (typeof tailwind !== "undefined") {
     tailwind.config = {
-        darkMode: "media",
+        darkMode: "class",
         theme: {
             extend: {
                 fontFamily: {

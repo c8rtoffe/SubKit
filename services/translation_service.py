@@ -22,7 +22,6 @@ from utils.secret_store import has_openrouter_api_key, load_openrouter_api_key
 
 logger = logging.getLogger(__name__)
 
-MAX_MODEL_ID_LENGTH: int = 120
 MAX_SRT_FILE_BYTES: int = 10 * 1024 * 1024
 OPENROUTER_CREDITS_TIMEOUT_SECONDS: int = 10
 SRT_BLOCK_SPLIT_RE = re.compile(r"\r?\n(?:[ \t]*\r?\n)+")
@@ -30,23 +29,13 @@ JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 TARGET_LANGUAGES: tuple[dict[str, str], ...] = (
     {"code": "si", "name": "Sinhala"},
-    {"code": "en", "name": "English"},
-    {"code": "ta", "name": "Tamil"},
-    {"code": "hi", "name": "Hindi"},
-    {"code": "ja", "name": "Japanese"},
-    {"code": "ko", "name": "Korean"},
-    {"code": "zh", "name": "Chinese (Simplified)"},
-    {"code": "es", "name": "Spanish"},
-    {"code": "fr", "name": "French"},
-    {"code": "de", "name": "German"},
-    {"code": "ar", "name": "Arabic"},
 )
 
 SUGGESTED_MODELS: tuple[dict[str, str], ...] = (
     {"id": "deepseek/deepseek-v4.1-flash", "label": "DeepSeek: V4.1 Flash"},
-    {"id": "google/gemini-2.5-flash", "label": "Google: Gemini 2.5 Flash"},
-    {"id": "openai/gpt-4o-mini", "label": "OpenAI: GPT-4o mini"},
 )
+
+_ALLOWED_MODEL_ID: str = "deepseek/deepseek-v4.1-flash"
 
 _LANGUAGE_MAP: dict[str, str] = {item["code"]: item["name"] for item in TARGET_LANGUAGES}
 
@@ -199,8 +188,8 @@ def resolve_target_language(raw_language: Any) -> tuple[str, str]:
     raise ValidationError(f"Unsupported target language '{cleaned}'.")
 
 
-def validate_model_id(raw_model: Any, default_model: str) -> str:
-    """Validate an OpenRouter model identifier string."""
+def validate_model_id(raw_model: Any, default_model: str = _ALLOWED_MODEL_ID) -> str:
+    """Validate that the requested OpenRouter model is DeepSeek V4.1 Flash."""
     if raw_model is None:
         return default_model
     if not isinstance(raw_model, str):
@@ -209,11 +198,11 @@ def validate_model_id(raw_model: Any, default_model: str) -> str:
     cleaned = raw_model.strip()
     if not cleaned:
         return default_model
-    if len(cleaned) > MAX_MODEL_ID_LENGTH:
-        raise ValidationError("Model name is too long.")
-    if any(ord(ch) < 32 or ord(ch) == 127 or ch.isspace() for ch in cleaned):
-        raise ValidationError("Model name contains invalid whitespace or control characters.")
-    return cleaned
+    if cleaned != _ALLOWED_MODEL_ID:
+        raise ValidationError(
+            f"Unsupported model '{cleaned}'. Only '{_ALLOWED_MODEL_ID}' is supported."
+        )
+    return _ALLOWED_MODEL_ID
 
 
 def _strip_json_fences(raw_text: str) -> str:

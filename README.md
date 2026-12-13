@@ -34,7 +34,7 @@ Press `Ctrl + C` or close the terminal window to stop.
 - **Zero-Copy Disk Read** — Streams Matroska clusters directly via `py_subtitle_extractor`; multi-GB `.mkv` files are never copied or uploaded.
 - **No FFmpeg / MKVToolNix** — Pure Python extraction and `ASS`/`SSA` tag cleanup into clean UTF-8 `.srt`.
 - **Cross-Platform File Selection** — Uses Windows Explorer (`IFileOpenDialog`), macOS Finder, or Linux `zenity`/`kdialog`/`tkinter`; handles spaces, Windows long paths (`>248` chars), and Unicode filenames.
-- **AI Subtitle Translation** — Translates in 40-cue batches via OpenRouter (default `deepseek/deepseek-v4.1-flash`, or choose any OpenRouter model and target language such as Sinhala `.si.srt`).
+- **AI Subtitle Translation** — Translates in 40-cue batches into **Sinhala (`.si.srt`)** via OpenRouter (`deepseek/deepseek-v4.1-flash`).
 - **Live Telemetry** — Shows OpenRouter credit balance, token usage, and USD cost per file.
 - **Responsive UI** — Adaptive Apple-inspired light/dark glassmorphism for desktop and mobile displays.
 
@@ -43,7 +43,7 @@ Press `Ctrl + C` or close the terminal window to stop.
 ## AI Translation
 
 1. Get an API key from [openrouter.ai/keys](https://openrouter.ai/keys).
-2. Switch to **Translate (OpenRouter)** in the UI, choose your target language and model (or enter any OpenRouter model ID), paste your key (`sk-or-v1-...`), and click **Save Key**.
+2. Switch to **Translate (OpenRouter)** in the UI, paste your key (`sk-or-v1-...`), and click **Save Key**.
 3. On Windows, keys are encrypted per-user with **Windows DPAPI** at `%LOCALAPPDATA%\SubKit\openrouter.key.dpapi`; on macOS/Linux, stored with `0600` permissions at `~/.config/subkit/openrouter.key` (or set `OPENROUTER_API_KEY`).
 
 ---
